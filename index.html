@@ -1132,59 +1132,85 @@
 
             const recordedMonths = Array.from(new Set(expenses.map(e => e.date ? e.date.slice(0, 7) : '')))
                 .filter(ym => ym < currentYM && ym > "2026-07")
-                .sort()
-                .reverse();
+                .sort();
 
             if (recordedMonths.length === 0) {
                 container.innerHTML = `<p>🛒 <strong>Household Standing:</strong> <span class="gets-back">All settled up ✓</span></p>`;
                 return;
             }
 
-            const targetPrevMonthYM = recordedMonths[0];
-            const [pYear, pMonthNum] = targetPrevMonthYM.split('-');
-            const prevMonthLabel = new Date(pYear, pMonthNum - 1).toLocaleString('default', { month: 'long', year: 'numeric' });
+            // Net running balance for Jigneshkumar across all prior months
+            // (positive = Jaimin & Ishani owe Jigneshkumar; negative = Jigneshkumar owes Jaimin & Ishani)
+            let cumulativeJigneshNet = 0;
+            const monthsWithCarryover = [];
 
-            const jigneshNet = getMainFloorMonthNetForShare(targetPrevMonthYM, "Jigneshkumar");
-            const jaiminNet = getMainFloorMonthNetForShare(targetPrevMonthYM, "Jaimin & Ishani");
+            recordedMonths.forEach(ym => {
+                const jigneshNet = getMainFloorMonthNetForShare(ym, "Jigneshkumar");
+                const jaiminNet = getMainFloorMonthNetForShare(ym, "Jaimin & Ishani");
 
-            let debtorShare = null;
-            let creditorShare = null;
-            let rawOwed = 0;
+                let debtorShare = null;
+                let rawOwed = 0;
 
-            if (jigneshNet < -0.005) {
-                debtorShare = "Jigneshkumar";
-                creditorShare = "Jaimin & Ishani";
-                rawOwed = Math.abs(jigneshNet);
-            } else if (jaiminNet < -0.005) {
-                debtorShare = "Jaimin & Ishani";
-                creditorShare = "Jigneshkumar";
-                rawOwed = Math.abs(jaiminNet);
-            }
+                if (jigneshNet < -0.005) {
+                    debtorShare = "Jigneshkumar";
+                    rawOwed = Math.abs(jigneshNet);
+                } else if (jaiminNet < -0.005) {
+                    debtorShare = "Jaimin & Ishani";
+                    rawOwed = Math.abs(jaiminNet);
+                }
 
-            let paidRecorded = 0;
-            if (debtorShare) {
-                const customPaid = (monthlyPayments.currentMonthPaid?.[targetPrevMonthYM]?.[debtorShare])
-                    ?? (monthlyPayments.prevMonthPaid?.[currentYM]?.[debtorShare])
+                if (!debtorShare || rawOwed <= 0.005) return;
+
+                const [y, mNum] = ym.split('-').map(Number);
+                const nextDate = new Date(y, mNum, 1);
+                const nextMonthYM = `${nextDate.getFullYear()}-${String(nextDate.getMonth() + 1).padStart(2, '0')}`;
+
+                const customPaid = (monthlyPayments.currentMonthPaid?.[ym]?.[debtorShare])
+                    ?? (monthlyPayments.prevMonthPaid?.[nextMonthYM]?.[debtorShare])
                     ?? 0;
-                paidRecorded = (customPaid === true || customPaid >= rawOwed - 0.005)
+
+                const paidRecorded = (customPaid === true || customPaid >= rawOwed - 0.005)
                     ? rawOwed
                     : (typeof customPaid === 'number' && customPaid > 0 ? customPaid : 0);
-            }
 
-            const remainingOwed = Math.max(0, rawOwed - paidRecorded);
+                const remainingOwed = Math.max(0, rawOwed - paidRecorded);
 
-            if (!debtorShare || remainingOwed <= 0.005) {
-                container.innerHTML = `<p>🛒 <strong>Household Standing (${prevMonthLabel}):</strong> <span class="gets-back">All settled up for ${prevMonthLabel} ✓</span></p>`;
+                if (remainingOwed > 0.005) {
+                    if (debtorShare === "Jigneshkumar") {
+                        cumulativeJigneshNet -= remainingOwed;
+                    } else {
+                        cumulativeJigneshNet += remainingOwed;
+                    }
+                    monthsWithCarryover.push(
+                        new Date(y, mNum - 1, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
+                    );
+                }
+            });
+
+            const latestMonthYM = recordedMonths[recordedMonths.length - 1];
+            const [lYear, lMonthNum] = latestMonthYM.split('-');
+            const latestMonthLabel = new Date(lYear, lMonthNum - 1).toLocaleString('default', { month: 'long', year: 'numeric' });
+
+            if (Math.abs(cumulativeJigneshNet) <= 0.005) {
+                container.innerHTML = `<p>🛒 <strong>Household Standing (${latestMonthLabel}):</strong> <span class="gets-back">All settled up ✓</span></p>`;
                 return;
             }
 
+            const debtorShare = cumulativeJigneshNet < 0 ? "Jigneshkumar" : "Jaimin & Ishani";
+            const creditorShare = cumulativeJigneshNet < 0 ? "Jaimin & Ishani" : "Jigneshkumar";
+            const totalRemaining = Math.abs(cumulativeJigneshNet);
+
+            const periodLabel = monthsWithCarryover.length > 1
+                ? `${monthsWithCarryover.join(', ')}`
+                : latestMonthLabel;
+
             const userShareUnit = mfUserToShareMap[normalizedKey];
             if (userShareUnit === debtorShare) {
-                container.innerHTML = `<p>🛒 <strong>Household Standing (${prevMonthLabel}):</strong> You pay <strong>${creditorShare}</strong>: <span class="pay-amt">-$${remainingOwed.toFixed(2)}</span></p>`;
+                container.innerHTML = `<p>🛒 <strong>Household Standing (${periodLabel}):</strong> You pay <strong>${creditorShare}</strong>: <span class="pay-amt">-$${totalRemaining.toFixed(2)}</span></p>`;
             } else if (userShareUnit === creditorShare) {
-                container.innerHTML = `<p>🛒 <strong>Household Standing (${prevMonthLabel}):</strong> <strong>${debtorShare}</strong> pays you: <span class="gets-back">+$${remainingOwed.toFixed(2)}</span></p>`;
+                container.innerHTML = `<p>🛒 <strong>Household Standing (${periodLabel}):</strong> <strong>${debtorShare}</strong> pays you: <span class="gets-back">+$${totalRemaining.toFixed(2)}</span></p>`;
             } else {
-                container.innerHTML = `<p>🛒 <strong>Household Standing (${prevMonthLabel}):</strong> <strong>${debtorShare}</strong> pays <strong>${creditorShare}</strong>: <span class="gets-back">$${remainingOwed.toFixed(2)}</span></p>`;
+                container.innerHTML = `<p>🛒 <strong>Household Standing (${periodLabel}):</strong> <strong>${debtorShare}</strong> pays <strong>${creditorShare}</strong>: <span class="gets-back">$${totalRemaining.toFixed(2)}</span></p>`;
             }
         }
 
