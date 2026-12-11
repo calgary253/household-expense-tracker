@@ -916,16 +916,32 @@
             const container = document.getElementById('personal-summary-content');
             const expenses = unitData.basement.expenses;
             const monthlyPayments = unitData.basement.monthlyPayments;
+            const currentActiveMonth = getLocalMonthString();
 
             if (isJaimin) {
-                const currentActiveMonth = getLocalMonthString();
                 let monthSet = new Set();
                 expenses.forEach(e => { if (e.date) monthSet.add(e.date.substring(0, 7)); });
-                if (monthlyPayments.landlordPayments) Object.keys(monthlyPayments.landlordPayments).forEach(m => monthSet.add(m));
+                if (monthlyPayments.landlordPayments) {
+                    Object.keys(monthlyPayments.landlordPayments).forEach(m => monthSet.add(m));
+                }
 
-                let totalOwedToJaimin = 0;
-                Array.from(monthSet).forEach(m => {
+                const bsmtUnits = [
+                    { key: "Biren & Manali", mult: 2, rent: rentDistribution["Biren & Manali"] || 0 },
+                    { key: "Akshay & Kunjal", mult: 2, rent: rentDistribution["Akshay & Kunjal"] || 0 },
+                    { key: "Biju", mult: 1, rent: rentDistribution["Biju"] || 0 }
+                ];
+
+                // Carry over unpaid balances month-by-month across all prior months
+                const carryoverByUnit = {
+                    "Biren & Manali": 0,
+                    "Akshay & Kunjal": 0,
+                    "Biju": 0
+                };
+                const monthsWithCarryover = [];
+
+                Array.from(monthSet).sort().forEach(m => {
                     if (m >= currentActiveMonth) return;
+
                     const mExpenses = expenses.filter(e => e.date && e.date.startsWith(m));
                     let shaw = 0, enmax = 0, atco = 0;
                     mExpenses.forEach(item => {
@@ -933,29 +949,52 @@
                         else if (item.category === 'enmax') enmax += item.amount;
                         else if (item.category === 'atco') atco += item.amount;
                     });
+
+                    const hasAnyBill = (shaw + enmax + atco) > 0;
                     const uPerPerson = (shaw + enmax + atco) / TOTAL_UTILITY_RESIDENTS;
-                    [
-                        { key: "Biren & Manali", mult: 2, rent: 650 },
-                        { key: "Akshay & Kunjal", mult: 2, rent: 650 },
-                        { key: "Biju", mult: 1, rent: 0 }
-                    ].forEach(u => {
-                        const due = (uPerPerson * u.mult) + u.rent;
+
+                    let monthHadUnpaid = false;
+                    bsmtUnits.forEach(u => {
                         const rec = monthlyPayments.landlordPayments?.[m]?.[u.key];
-                        const paid = (rec === true || (typeof rec === 'number' && rec >= due - 0.005)) ? due : (typeof rec === 'number' ? rec : 0);
-                        if (due - paid > 0.005) totalOwedToJaimin += (due - paid);
+                        const hasExplicitRecord = (rec !== undefined && rec !== null && rec !== false);
+                        if (!hasAnyBill && u.rent === 0 && !hasExplicitRecord) return;
+
+                        const due = (uPerPerson * u.mult) + u.rent;
+                        const paid = (rec === true || (typeof rec === 'number' && rec >= due - 0.005))
+                            ? due
+                            : (typeof rec === 'number' && rec > 0 ? rec : 0);
+                        const unpaid = Math.max(0, due - paid);
+
+                        if (unpaid > 0.005) {
+                            carryoverByUnit[u.key] += unpaid;
+                            monthHadUnpaid = true;
+                        }
                     });
+
+                    if (monthHadUnpaid) {
+                        const [yStr, mStr] = m.split('-');
+                        monthsWithCarryover.push(new Date(Number(yStr), Number(mStr) - 1, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }));
+                    }
                 });
 
-                container.innerHTML = totalOwedToJaimin > 0.005
-                    ? `<p>🏠 <strong>Basement Landlord Standing:</strong> Total unpaid rent & utilities owed to you from past months: <span class="gets-back">+$${totalOwedToJaimin.toFixed(2)}</span> (Select a month below and click <strong>Calculate & View Report</strong> to record payments).</p>`
-                    : `<p>🏠 <strong>Basement Landlord Standing:</strong> <span class="gets-back">All past Basement rent & utility shares collected ✓</span></p>`;
+                const itemsHtml = bsmtUnits
+                    .filter(u => carryoverByUnit[u.key] > 0.005)
+                    .map(u => `<p>🏠 <strong>Basement Standing:</strong> <strong>${u.key}</strong> pays you: <span class="gets-back">+$${carryoverByUnit[u.key].toFixed(2)}</span></p>`);
+
+                if (itemsHtml.length === 0) {
+                    container.innerHTML = `<p>🏠 <strong>Basement Standing:</strong> <span class="gets-back">All rent & utility balances settled ✓</span></p>`;
+                } else {
+                    const carryNote = monthsWithCarryover.length > 0
+                        ? `<p style="font-size: 0.85rem; color: #475569;">Carried over from: <strong>${monthsWithCarryover.join(', ')}</strong></p>`
+                        : '';
+                    container.innerHTML = itemsHtml.join('') + carryNote;
+                }
                 return;
             }
 
             let userUnitKey = (currentUser === 'Biren' || currentUser === 'Manali') ? 'Biren' : ((currentUser === 'Akshay' || currentUser === 'Kunjalbhabhi') ? 'Akshay & Kunjalbhabhi' : currentUser);
             let landlordKey = (currentUser === 'Biren' || currentUser === 'Manali') ? 'Biren & Manali' : ((currentUser === 'Akshay' || currentUser === 'Kunjalbhabhi') ? 'Akshay & Kunjal' : currentUser);
 
-            let currentActiveMonth = getLocalMonthString();
             let previousMonth = getPreviousMonthString(currentActiveMonth);
 
             let monthSet = new Set();
@@ -1097,10 +1136,7 @@
                 .reverse();
 
             if (recordedMonths.length === 0) {
-                container.innerHTML = `
-                    <p>✅ <strong>Main Floor Standing:</strong> <span class="gets-back">No previous month expenses recorded ✓</span></p>
-                    <p>🛒 <strong>Household Standing:</strong> <span class="gets-back">All settled up ✓</span></p>
-                `;
+                container.innerHTML = `<p>🛒 <strong>Household Standing:</strong> <span class="gets-back">All settled up ✓</span></p>`;
                 return;
             }
 
@@ -1137,27 +1173,19 @@
 
             const remainingOwed = Math.max(0, rawOwed - paidRecorded);
 
-            let topLineHtml = '';
-            let detailLineHtml = '';
-
             if (!debtorShare || remainingOwed <= 0.005) {
-                topLineHtml = `<p>✅ <strong>Main Floor Standing (${prevMonthLabel}):</strong> <span class="gets-back">All settled up for previous month ✓</span></p>`;
-                detailLineHtml = `<p>🛒 <strong>Household Standing (${prevMonthLabel}):</strong> <span class="gets-back">Fully settled ($0.00) ✓</span></p>`;
-            } else {
-                const userShareUnit = mfUserToShareMap[normalizedKey];
-                if (userShareUnit === debtorShare) {
-                    topLineHtml = `<p>⚠️ <strong>Main Floor Pay Required (${prevMonthLabel}):</strong> <span class="pay-amt">-$${remainingOwed.toFixed(2)}</span></p>`;
-                    detailLineHtml = `<p>🛒 <strong>Household Standing (${prevMonthLabel}):</strong> You pay <strong>${creditorShare}</strong>: <span class="pay-amt">-$${remainingOwed.toFixed(2)}</span></p>`;
-                } else if (userShareUnit === creditorShare) {
-                    topLineHtml = `<p>✅ <strong>Main Floor Standing (${prevMonthLabel}):</strong> <span class="gets-back">+$${remainingOwed.toFixed(2)}</span></p>`;
-                    detailLineHtml = `<p>🛒 <strong>Household Standing (${prevMonthLabel}):</strong> <strong>${debtorShare}</strong> pays you: <span class="gets-back">+$${remainingOwed.toFixed(2)}</span></p>`;
-                } else {
-                    topLineHtml = `<p>⚠️ <strong>Main Floor Standing (${prevMonthLabel}):</strong> <strong>${debtorShare}</strong> owes <strong>${creditorShare}</strong>: <span class="pay-amt">-$${remainingOwed.toFixed(2)}</span></p>`;
-                    detailLineHtml = `<p>🛒 <strong>Household Standing (${prevMonthLabel}):</strong> Balance due to <strong>${creditorShare}</strong>: <span class="pay-amt">$${remainingOwed.toFixed(2)}</span></p>`;
-                }
+                container.innerHTML = `<p>🛒 <strong>Household Standing (${prevMonthLabel}):</strong> <span class="gets-back">All settled up for ${prevMonthLabel} ✓</span></p>`;
+                return;
             }
 
-            container.innerHTML = topLineHtml + detailLineHtml;
+            const userShareUnit = mfUserToShareMap[normalizedKey];
+            if (userShareUnit === debtorShare) {
+                container.innerHTML = `<p>🛒 <strong>Household Standing (${prevMonthLabel}):</strong> You pay <strong>${creditorShare}</strong>: <span class="pay-amt">-$${remainingOwed.toFixed(2)}</span></p>`;
+            } else if (userShareUnit === creditorShare) {
+                container.innerHTML = `<p>🛒 <strong>Household Standing (${prevMonthLabel}):</strong> <strong>${debtorShare}</strong> pays you: <span class="gets-back">+$${remainingOwed.toFixed(2)}</span></p>`;
+            } else {
+                container.innerHTML = `<p>🛒 <strong>Household Standing (${prevMonthLabel}):</strong> <strong>${debtorShare}</strong> pays <strong>${creditorShare}</strong>: <span class="gets-back">$${remainingOwed.toFixed(2)}</span></p>`;
+            }
         }
 
         // ==================== BASEMENT SETTLEMENT & PAYMENTS ====================
