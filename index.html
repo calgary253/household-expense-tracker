@@ -297,7 +297,26 @@
         </div>
     </div>
 
-    <script>
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+        import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+        // Firebase Configuration (Herron Mews Tracker Basement)
+        const firebaseConfig = {
+            apiKey: "AIzaSyAT1rcNuxURND-vLMCDjn-mPJC5OFROcDk",
+            authDomain: "house-expenses-aeafd.firebaseapp.com",
+            projectId: "house-expenses-aeafd",
+            storageBucket: "house-expenses-aeafd.firebasestorage.app",
+            messagingSenderId: "991629010913",
+            appId: "1:991629010913:web:cec991f1f6e62a700694a0",
+            measurementId: "G-K3BRLYX0RX"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const basementDocRef = doc(db, "tracker", "basement");
+
+        // Legacy JSONBin Credentials (used automatically on first load if Firestore is empty)
         const JSONBIN_BIN_ID = "6a63d85cf5f4af5e29bd604c";
         const JSONBIN_MASTER_KEY = "$2a$10$aGsMHmzawGqngUYQk4byNO6eOgVEFFObkr5LyuKv1hQ73QECFOWN2";
 
@@ -371,15 +390,30 @@
             const statusEl = document.getElementById('sync-status');
             statusEl.innerText = 'Syncing cloud data...';
             try {
-                const response = await fetch(`https://api.jsonbin.io/v3/b/${JSONBIN_BIN_ID}/latest`, {
-                    headers: { 'X-Master-Key': JSONBIN_MASTER_KEY }
-                });
-                
-                if (!response.ok) throw new Error(`Server returned HTTP ${response.status}`);
+                const docSnap = await getDoc(basementDocRef);
+                let recordData = null;
 
-                const data = await response.json();
-                expenses = data.record.expenses || [];
-                monthlyPayments = data.record.monthlyPayments || {};
+                if (docSnap.exists() && docSnap.data().expenses) {
+                    recordData = docSnap.data();
+                } else {
+                    // First-time automatic migration from JSONBin to Firestore
+                    statusEl.innerText = 'Migrating existing records to Firebase...';
+                    const response = await fetch(`https://api.jsonbin.io/v3/b/${JSONBIN_BIN_ID}/latest`, {
+                        headers: { 'X-Master-Key': JSONBIN_MASTER_KEY }
+                    });
+                    if (!response.ok) throw new Error(`Legacy JSONBin returned HTTP ${response.status}`);
+                    const json = await response.json();
+                    recordData = json.record || { expenses: [], monthlyPayments: {} };
+
+                    await setDoc(basementDocRef, {
+                        expenses: recordData.expenses || [],
+                        monthlyPayments: recordData.monthlyPayments || {},
+                        generatedReports: {}
+                    });
+                }
+
+                expenses = recordData.expenses || [];
+                monthlyPayments = recordData.monthlyPayments || {};
                 generatedReports = {}; 
                 
                 if (!monthlyPayments.landlordPayments) monthlyPayments.landlordPayments = {};
@@ -388,7 +422,7 @@
                 localStorage.setItem('cached_expenses', JSON.stringify(expenses));
                 localStorage.setItem('cached_payments', JSON.stringify(monthlyPayments));
                 
-                statusEl.innerText = 'Connected & Synced';
+                statusEl.innerText = 'Connected & Synced (Firebase)';
                 
                 populateMonthDropdown();
                 renderExpenses();
@@ -442,26 +476,21 @@
 
         async function saveExpensesToCloud() {
             const statusEl = document.getElementById('sync-status');
-            statusEl.innerText = 'Saving to cloud...';
+            statusEl.innerText = 'Saving to Firebase...';
             
             localStorage.setItem('cached_expenses', JSON.stringify(expenses));
             localStorage.setItem('cached_payments', JSON.stringify(monthlyPayments));
 
             try {
-                const response = await fetch(`https://api.jsonbin.io/v3/b/${JSONBIN_BIN_ID}`, {
-                    method: 'PUT',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-Master-Key': JSONBIN_MASTER_KEY
-                    },
-                    body: JSON.stringify({ expenses: expenses, monthlyPayments: monthlyPayments, generatedReports: generatedReports })
+                await setDoc(basementDocRef, {
+                    expenses: expenses,
+                    monthlyPayments: monthlyPayments,
+                    generatedReports: generatedReports
                 });
-
-                if (!response.ok) throw new Error(`Server returned HTTP ${response.status}`);
-                statusEl.innerText = 'Saved to Cloud';
+                statusEl.innerText = 'Saved to Cloud (Firebase)';
                 return true;
             } catch (err) {
-                console.error('Error saving to cloud:', err);
+                console.error('Error saving to Firebase:', err);
                 statusEl.innerText = 'Cloud save failed! Saved locally.';
                 return false;
             }
@@ -1205,6 +1234,17 @@
             linkNode.click();
             document.body.removeChild(linkNode);
         }
+
+        // Expose functions globally for inline HTML event handlers inside ES module
+        window.editExpense = editExpense;
+        window.deleteExpense = deleteExpense;
+        window.promptHouseholdPayment = promptHouseholdPayment;
+        window.promptPrevBalancePayment = promptPrevBalancePayment;
+        window.promptLandlordPayment = promptLandlordPayment;
+        window.onMonthChange = onMonthChange;
+        window.calculateAndShowReport = calculateAndShowReport;
+        window.exportToPDF = exportToPDF;
+        window.exportToCSV = exportToCSV;
 
         initApp();
     </script>
