@@ -3,13 +3,24 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>253 Herron Mews Basement Household Expense Tracker</title>
-    <!-- jsPDF Library for Client-Side PDF Generation -->
+    <title>253 Herron Mews Household Expense Tracker</title>
+
+    <!-- PWA & Mobile Web App Meta Tags -->
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Herron Mews Expenses">
+    <meta name="theme-color" content="#2c3e50">
+
+    <!-- Embedded Web Application Icon -->
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%232c3e50'/><text x='50%' y='65%' font-size='50' text-anchor='middle' fill='%2327ae60'>$</text></svg>">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%232c3e50'/><text x='50%' y='65%' font-size='50' text-anchor='middle' fill='%2327ae60'>$</text></svg>">
+
+    <!-- jsPDF & AutoTable Plugins -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-    <!-- jsPDF AutoTable Plugin for Professional Formatted Tables -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+
     <style>
-        /* Global Reset & Base Styles */
         * { box-sizing: border-box; }
 
         body {
@@ -21,7 +32,7 @@
             color: #333;
         }
 
-        h1 { font-size: 1.8rem; color: #1a252f; margin-top: 0; }
+        h1 { font-size: 1.75rem; color: #1a252f; margin-top: 0; }
         h2 { font-size: 1.3rem; color: #1a252f; margin-top: 0; }
         h3 { font-size: 1.05rem; color: #2c3e50; margin-top: 0; }
 
@@ -42,7 +53,7 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
-            margin-bottom: 24px;
+            margin-bottom: 18px;
             box-shadow: 0 2px 4px rgba(0,0,0,0.1);
         }
 
@@ -50,23 +61,69 @@
         .user-badge { background-color: #3498db; color: #fff; padding: 4px 10px; border-radius: 4px; font-size: 11px; font-weight: bold; letter-spacing: 0.5px; }
         .landlord-badge { background-color: #9b59b6; color: #fff; padding: 4px 10px; border-radius: 4px; font-size: 11px; font-weight: bold; letter-spacing: 0.5px; }
 
+        /* Unit Switcher Bar (Visible to Biren & Jaimin) */
+        .unit-switcher-bar {
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            padding: 12px 16px;
+            margin-bottom: 22px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.04);
+        }
+        .unit-switcher-label {
+            font-weight: 600;
+            color: #1e293b;
+            font-size: 14px;
+        }
+        .unit-tabs {
+            display: flex;
+            gap: 8px;
+            flex: 1;
+            max-width: 440px;
+        }
+        .unit-tab-btn {
+            flex: 1;
+            height: 40px;
+            padding: 8px 14px;
+            font-size: 14px;
+            font-weight: 700;
+            border-radius: 6px;
+            border: 2px solid #cbd5e1;
+            background: #f8fafc;
+            color: #475569;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .unit-tab-btn:hover {
+            background: #e2e8f0;
+            color: #1e293b;
+        }
+        .unit-tab-btn.active-mainfloor {
+            background: #2980b9;
+            border-color: #2980b9;
+            color: #ffffff;
+        }
+        .unit-tab-btn.active-basement {
+            background: #8e44ad;
+            border-color: #8e44ad;
+            color: #ffffff;
+        }
+
         .form-group { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 15px; align-items: center; }
         input, select, button { padding: 10px 12px; font-size: 14px; border: 1px solid #ccd1d9; border-radius: 6px; box-sizing: border-box; height: 42px; }
         input, select { flex: 1; min-width: 140px; background-color: #fff; }
-        
-        /* Date input width constraint for desktop */
-        input[type="date"] {
-            flex: 0 0 160px;
-            min-width: 150px;
-            box-sizing: border-box;
-        }
-
+        input[type="date"] { flex: 0 0 160px; min-width: 150px; }
         input:focus, select:focus { outline: none; border-color: #3498db; box-shadow: 0 0 0 3px rgba(52,152,219,0.15); }
-        
+
         button { background-color: #27ae60; color: white; border: none; cursor: pointer; font-weight: 600; transition: background-color 0.2s; }
         button:hover { background-color: #219150; }
         button:disabled { background-color: #bdc3c7; cursor: not-allowed; }
-        
+
         .btn-calc { background-color: #2980b9; }
         .btn-calc:hover { background-color: #1f6391; }
         .btn-export { background-color: #16a085; }
@@ -93,18 +150,22 @@
         th { background-color: #f8fafc; color: #2c3e50; font-weight: 600; border-bottom: 2px solid #cbd5e1; }
         tr:last-child td { border-bottom: none; }
         tr:hover td { background-color: #f8fafc; }
-
-        td.desc-cell { white-space: normal; min-width: 160px; }
+        td.desc-cell { white-space: normal; min-width: 160px; word-break: break-word; }
 
         .pay-amt { color: #c0392b; font-weight: bold; }
         .gets-back { color: #27ae60; font-weight: bold; }
         .val-net-positive { color: #27ae60; font-weight: bold; }
+        .val-net-negative { color: #c0392b; font-weight: bold; }
         .landlord-pay { color: #8e44ad; font-weight: bold; }
         .val-out-of-pocket { color: #2980b9; font-weight: bold; }
         .val-share-owed { color: #d35400; font-weight: bold; }
         .val-utility-share { color: #0e7490; font-weight: bold; }
         .val-rent-share { color: #7e22ce; font-weight: bold; }
         .val-prev-balance { color: #8e44ad; font-weight: bold; }
+        .val-household { font-weight: bold; color: #2e7d32; }
+        .val-utility { font-weight: bold; color: #1976d2; }
+        .val-paid { font-weight: bold; color: #6a1b9a; }
+        .val-target { font-weight: bold; color: #e65100; }
 
         .payment-list { list-style: none; padding: 0; margin: 10px 0; }
         .payment-list li {
@@ -120,7 +181,7 @@
         .summary-box { background: #f8fafc; border: 1px solid #cbd5e1; padding: 18px; border-radius: 8px; margin-bottom: 20px; }
         .summary-box p { margin: 8px 0; font-size: 14px; }
         .sync-status { font-size: 12px; color: #7f8c8d; margin-top: 8px; font-style: italic; }
-        
+
         .filter-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
         .admin-filter-box { margin-top: 15px; padding-top: 15px; border-top: 1px dashed #cbd5e1; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
@@ -129,24 +190,20 @@
             h1 { font-size: 1.3rem; }
             .card { padding: 15px; }
             .user-banner { flex-direction: column; align-items: flex-start; gap: 8px; }
-            
-            /* Enhanced Mobile UI for Submit Form */
+            .unit-switcher-bar { flex-direction: column; align-items: stretch; }
+            .unit-tabs { max-width: 100%; }
+
             .form-group { flex-direction: column; gap: 10px; }
             .form-group input, .form-group select, .form-group button { width: 100%; min-width: 100%; flex: none; box-sizing: border-box; }
-            
-            /* Fix mobile date input alignment & consistency */
             input[type="date"] {
                 flex: none;
                 width: 100%;
                 min-width: 100%;
                 appearance: none;
                 -webkit-appearance: none;
-                -moz-appearance: none;
                 padding: 10px 12px;
                 height: 42px;
-                box-sizing: border-box;
             }
-            
             .filter-header { flex-direction: column; align-items: stretch; }
             .filter-header > div { display: flex; flex-direction: column; width: 100%; gap: 8px !important; }
         }
@@ -157,7 +214,7 @@
     <!-- Access Denied Screen -->
     <div id="error-screen" class="no-access" style="display: none;">
         <h2>Access Restricted</h2>
-        <p>You must use your designated personal URL link with your name included (e.g. <code>?user=Akshay</code>) to access the tracker.</p>
+        <p>You must use your designated personal URL link with your name included (e.g. <code>?user=Akshay</code> or <code>?user=Jaimin</code>) to access the tracker.</p>
     </div>
 
     <!-- Main App Container -->
@@ -167,7 +224,16 @@
             <div id="role-badge"></div>
         </div>
 
-        <h1>253 Herron Mews Basement Household Expense Tracker</h1>
+        <!-- Unit Switcher (Shown for Biren & Jaimin so both can manage both units in one URL) -->
+        <div id="unit-switcher-bar" class="unit-switcher-bar" style="display: none;">
+            <span class="unit-switcher-label">Select Household Unit:</span>
+            <div class="unit-tabs">
+                <button type="button" id="tab-mainfloor" class="unit-tab-btn" onclick="switchUnit('mainfloor')">Main Floor Unit</button>
+                <button type="button" id="tab-basement" class="unit-tab-btn" onclick="switchUnit('basement')">Basement Unit</button>
+            </div>
+        </div>
+
+        <h1 id="main-page-title">253 Herron Mews Household Expense Tracker</h1>
 
         <!-- Personal Quick Summary Card -->
         <div class="card" id="personal-summary-card" style="background: #f0f7ff; border-left: 5px solid #3498db;">
@@ -177,29 +243,26 @@
             </div>
         </div>
 
+        <!-- Submit New Expense Card -->
         <div class="card">
             <h2>Submit New Expense</h2>
             <form id="expense-form" class="form-group">
                 <input type="date" id="date" required>
-                <select id="category" required>
-                    <option value="household" id="opt-household" selected>General Household (Split)</option>
-                    <option value="shaw" class="utility-option">Shaw Internet (8-Way Split)</option>
-                    <option value="enmax" class="utility-option">Enmax Electricity (8-Way Split)</option>
-                    <option value="atco" class="utility-option">Atco Gas (8-Way Split)</option>
-                </select>
-                <input type="text" id="description" placeholder="Description (e.g. Milk, Groceries)" required>
+                <select id="category" required></select>
+                <input type="text" id="description" placeholder="Description (e.g. Groceries, Utility Bill)" required>
                 <input type="number" id="amount" placeholder="Amount ($)" step="0.01" min="0.01" required>
                 <button type="submit" id="submit-btn">Submit Expense</button>
             </form>
-            <div id="sync-status" class="sync-status">Connecting to Cloud Data Sync...</div>
+            <div id="sync-status" class="sync-status">Connecting to Firebase...</div>
         </div>
 
+        <!-- Logged Expenses Card -->
         <div class="card">
             <div class="filter-header">
                 <h2 id="log-title" style="margin: 0;">Logged Expenses</h2>
                 <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
                     <label for="view-month-select"><strong>View Month:</strong> </label>
-                    <select id="view-month-select" onchange="onMonthChange();" style="padding: 6px 10px; min-width: 150px;"></select>
+                    <select id="view-month-select" onchange="onMonthChange()" style="padding: 6px 10px; min-width: 150px;"></select>
                     <button class="btn-export" onclick="exportToCSV()" title="Download CSV for Selected Month">Export CSV</button>
                 </div>
             </div>
@@ -226,18 +289,19 @@
             </div>
         </div>
 
-        <div class="card" id="report-card" style="display: none;">
-            <h2 id="report-title">Monthly Settlement Report (Basement)</h2>
+        <!-- ==================== BASEMENT SETTLEMENT REPORT ==================== -->
+        <div class="card" id="basement-report-card" style="display: none;">
+            <h2 id="bsmt-report-title">Monthly Settlement Report (Basement)</h2>
             
             <div class="summary-box">
-                <p><strong>Total General Household (<span id="household-split-label">5</span>-Way Split):</strong> $<span id="household-total">0.00</span> <em>($<span id="household-share">0.00</span> / share)</em></p>
+                <p><strong>Total General Household (<span id="bsmt-household-split-label">5</span>-Way Split):</strong> $<span id="bsmt-household-total">0.00</span> <em>($<span id="bsmt-household-share">0.00</span> / share)</em></p>
                 <hr style="border:0; border-top: 1px dashed #cbd5e1; margin: 12px 0;">
-                <p>🌐 <strong>Shaw Internet Total:</strong> $<span id="shaw-total">0.00</span> <em>($<span id="shaw-share">0.00</span> / person share)</em></p>
-                <p>⚡ <strong>Enmax Electricity Total:</strong> $<span id="enmax-total">0.00</span> <em>($<span id="enmax-share">0.00</span> / person share)</em></p>
-                <p>🔥 <strong>Atco Gas Total:</strong> $<span id="atco-total">0.00</span> <em>($<span id="atco-share">0.00</span> / person share)</em></p>
+                <p>🌐 <strong>Shaw Internet Total:</strong> $<span id="bsmt-shaw-total">0.00</span> <em>($<span id="bsmt-shaw-share">0.00</span> / person share)</em></p>
+                <p>⚡ <strong>Enmax Electricity Total:</strong> $<span id="bsmt-enmax-total">0.00</span> <em>($<span id="bsmt-enmax-share">0.00</span> / person share)</em></p>
+                <p>🔥 <strong>Atco Gas Total:</strong> $<span id="bsmt-atco-total">0.00</span> <em>($<span id="bsmt-atco-share">0.00</span> / person share)</em></p>
                 <hr style="border:0; border-top: 1px dashed #cbd5e1; margin: 12px 0;">
-                <p><strong>Combined Utility Total (8-Way):</strong> $<span id="utility-total">0.00</span></p>
-                <p><strong>Basement Family Contribution (5/8th Utility Total):</strong> $<span id="basement-total">0.00</span></p>
+                <p><strong>Combined Utility Total (8-Way):</strong> $<span id="bsmt-utility-total">0.00</span></p>
+                <p><strong>Basement Family Contribution (5/8th Utility Total):</strong> $<span id="bsmt-basement-total">0.00</span></p>
             </div>
 
             <h3>1. Rent & Utility Breakdown (Payable to Jaimin)</h3>
@@ -252,15 +316,15 @@
                             <th>Payment Status</th>
                         </tr>
                     </thead>
-                    <tbody id="spending-breakdown-list"></tbody>
+                    <tbody id="bsmt-spending-breakdown-list"></tbody>
                 </table>
             </div>
 
             <br>
 
-            <div id="household-transfers-section">
+            <div id="bsmt-household-transfers-section">
                 <h3>2. Internal Household Transfers (Groceries & Shared Expenses)</h3>
-                <ul id="transfers-list" class="payment-list"></ul>
+                <ul id="bsmt-transfers-list" class="payment-list"></ul>
 
                 <h3>3. Individual Balances & Settlement Summary</h3>
                 <div class="table-responsive">
@@ -274,13 +338,13 @@
                                 <th>Payment Status</th>
                             </tr>
                         </thead>
-                        <tbody id="settlement-list"></tbody>
+                        <tbody id="bsmt-settlement-list"></tbody>
                     </table>
                 </div>
 
                 <br>
 
-                <h3 id="prev-balance-section-title">4. Previous Month Unpaid Balances</h3>
+                <h3 id="bsmt-prev-balance-section-title">4. Previous Month Unpaid Balances</h3>
                 <div class="table-responsive">
                     <table>
                         <thead>
@@ -290,9 +354,75 @@
                                 <th>Payment Status</th>
                             </tr>
                         </thead>
-                        <tbody id="prev-balance-list"></tbody>
+                        <tbody id="bsmt-prev-balance-list"></tbody>
                     </table>
                 </div>
+            </div>
+        </div>
+
+        <!-- ==================== MAIN FLOOR SETTLEMENT REPORT ==================== -->
+        <div class="card" id="mainfloor-report-card" style="display: none;">
+            <h2 id="mf-report-title">Settlement Report (Main Floor Household)</h2>
+            
+            <div class="summary-box">
+                <p><strong>Total Household Split:</strong> $<span id="mf-household-total">0.00</span> <em>($<span id="mf-household-share-unit">0.00</span> / person)</em></p>
+                <hr style="border:0; border-top: 1px dashed #cbd5e1; margin: 12px 0;">
+                <p>🌐 <strong>Shaw Internet Total (Full Bill):</strong> $<span id="mf-shaw-total">0.00</span> <em>($<span id="mf-shaw-share">0.00</span> / resident)</em></p>
+                <p>⚡ <strong>Enmax Electricity Total (Full Bill):</strong> $<span id="mf-enmax-total">0.00</span> <em>($<span id="mf-enmax-share">0.00</span> / resident)</em></p>
+                <p>🔥 <strong>Atco Gas Total (Full Bill):</strong> $<span id="mf-atco-total">0.00</span> <em>($<span id="mf-atco-share">0.00</span> / resident)</em></p>
+                <hr style="border:0; border-top: 1px dashed #cbd5e1; margin: 12px 0;">
+                <p><strong>Main Floor Utility Share (3/8th Total):</strong> $<span id="mf-utility-total">0.00</span></p>
+            </div>
+
+            <h3>1. Spending Breakdown by Person</h3>
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Person</th>
+                            <th>Household Split Spent</th>
+                            <th>Utility Spent</th>
+                        </tr>
+                    </thead>
+                    <tbody id="mf-spending-breakdown-list"></tbody>
+                </table>
+            </div>
+
+            <br>
+
+            <h3>2. Direct Transfers (Who owes whom)</h3>
+            <ul id="mf-transfers-list" class="payment-list"></ul>
+
+            <h3>3. Individual Balances & Settlement Summary</h3>
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Person</th>
+                            <th>Total Paid</th>
+                            <th>Target Share</th>
+                            <th>Net Balance</th>
+                            <th>Payment Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="mf-settlement-list"></tbody>
+                </table>
+            </div>
+
+            <br>
+
+            <h3 id="mf-prev-month-section-title">4. Previous Month Unpaid Balances</h3>
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Person</th>
+                            <th>Previous Month Due</th>
+                            <th>Payment Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="mf-prev-month-balances-list"></tbody>
+                </table>
             </div>
         </div>
     </div>
@@ -301,7 +431,7 @@
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
         import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
-        // Firebase Configuration (Herron Mews Tracker Basement)
+        // Firebase Configuration (Herron Mews Unified Tracker)
         const firebaseConfig = {
             apiKey: "AIzaSyAT1rcNuxURND-vLMCDjn-mPJC5OFROcDk",
             authDomain: "house-expenses-aeafd.firebaseapp.com",
@@ -315,31 +445,74 @@
         const app = initializeApp(firebaseConfig);
         const db = getFirestore(app);
         const basementDocRef = doc(db, "tracker", "basement");
+        const mainfloorDocRef = doc(db, "tracker", "mainfloor");
 
-        // Legacy JSONBin Credentials (used automatically on first load if Firestore is empty)
-        const JSONBIN_BIN_ID = "6a63d85cf5f4af5e29bd604c";
-        const JSONBIN_MASTER_KEY = "$2a$10$aGsMHmzawGqngUYQk4byNO6eOgVEFFObkr5LyuKv1hQ73QECFOWN2";
-
-        const validUsers = ["Biren", "Akshay", "Kunjalbhabhi", "Biju", "Jaimin", "Manali"];
-        const TOTAL_UTILITY_RESIDENTS = 8; 
-
-        const rentDistribution = {
-            "Biren & Manali": 650,
-            "Akshay & Kunjal": 650,
-            "Biju": 0
-        };
-
-        let expenses = [];
-        let monthlyPayments = {}; 
-        let generatedReports = {}; 
-
+        // User Access & Unit Mapping
+        const basementUsers = ["Biren", "Akshay", "Kunjalbhabhi", "Biju", "Manali"];
+        const mainfloorUsers = ["Jigneshkumar", "Ishani", "Ishanibhabhi"];
         const urlParams = new URLSearchParams(window.location.search);
-        let currentUser = urlParams.get('user') || '';
-        let isAdmin = (currentUser === 'Biren');
-        let isJaimin = (currentUser === 'Jaimin');
+        const rawUser = (urlParams.get('user') || '').trim();
+        const normalizedKey = rawUser.toLowerCase();
+
+        // Canonical user casing
+        const canonicalMap = {
+            "biren": "Biren",
+            "akshay": "Akshay",
+            "kunjalbhabhi": "Kunjalbhabhi",
+            "biju": "Biju",
+            "manali": "Manali",
+            "jaimin": "Jaimin",
+            "jigneshkumar": "Jigneshkumar",
+            "ishani": "Ishani",
+            "ishanibhabhi": "Ishanibhabhi"
+        };
+        const currentUser = canonicalMap[normalizedKey] || '';
+        const isJaimin = (currentUser === 'Jaimin');
+        const isBiren = (currentUser === 'Biren');
+        const hasUnitSwitcher = (isJaimin || isBiren);
+
+        // Active Unit ('basement' or 'mainfloor')
+        let activeUnit = 'basement';
+        if (mainfloorUsers.includes(currentUser)) {
+            activeUnit = 'mainfloor';
+        } else if (hasUnitSwitcher) {
+            const requestedUnit = (urlParams.get('unit') || '').toLowerCase();
+            if (requestedUnit === 'basement' || requestedUnit === 'mainfloor') {
+                activeUnit = requestedUnit;
+            } else {
+                activeUnit = isJaimin ? 'mainfloor' : 'basement';
+            }
+        }
+
+        // Separate in-memory stores for each unit
+        let unitData = {
+            basement: { expenses: [], monthlyPayments: { landlordPayments: {}, householdPaid: {} } },
+            mainfloor: { expenses: [], monthlyPayments: { householdPaid: {}, prevMonthPaid: {}, currentMonthPaid: {} } }
+        };
+        let generatedReports = { basement: {}, mainfloor: {} };
+
+        // Unit-Specific Constants
+        const TOTAL_UTILITY_RESIDENTS = 8;
+        const rentDistribution = { "Biren & Manali": 650, "Akshay & Kunjal": 650, "Biju": 0 };
+
+        const mfUserToShareMap = {
+            "jigneshkumar": "Jigneshkumar",
+            "jaimin": "Jaimin & Ishani",
+            "ishani": "Jaimin & Ishani",
+            "ishanibhabhi": "Jaimin & Ishani"
+        };
+        const mfActiveShares = ["Jigneshkumar", "Jaimin & Ishani"];
+        const mfHouseholdShareWeights = { "Jigneshkumar": 1, "Jaimin & Ishani": 2 };
+        const TOTAL_MF_HOUSEHOLD_SHARES = 3;
+
+        function isCurrentUnitAdmin() {
+            if (activeUnit === 'basement') return currentUser === 'Biren';
+            if (activeUnit === 'mainfloor') return ['Biren', 'Jigneshkumar', 'Jaimin', 'Ishani', 'Ishanibhabhi'].includes(currentUser);
+            return false;
+        }
 
         function initApp() {
-            if (!currentUser || !validUsers.includes(currentUser)) {
+            if (!currentUser) {
                 document.getElementById('error-screen').style.display = 'block';
                 document.getElementById('app-container').style.display = 'none';
                 return;
@@ -348,36 +521,99 @@
             document.getElementById('error-screen').style.display = 'none';
             document.getElementById('app-container').style.display = 'block';
             document.getElementById('display-name').innerText = currentUser;
-            
-            if (isAdmin) {
-                document.getElementById('role-badge').innerHTML = '<span class="admin-badge">ADMIN MODE</span>';
-                document.getElementById('admin-month-filter').style.display = 'flex';
-                document.getElementById('header-pdf-btn').style.display = 'inline-block';
-                document.getElementById('actions-col').style.display = 'table-cell';
-            } else if (isJaimin) {
-                document.getElementById('role-badge').innerHTML = '<span class="landlord-badge">LANDLORD / UTILITY MANAGER</span>';
-                const optHousehold = document.getElementById('opt-household');
-                if (optHousehold) optHousehold.remove();
-                document.getElementById('category').value = 'shaw';
-                document.getElementById('household-transfers-section').style.display = 'none';
-                document.getElementById('header-pdf-btn').style.display = 'inline-block';
-                document.getElementById('admin-month-filter').style.display = 'flex';
-            } else {
-                document.getElementById('role-badge').innerHTML = '<span class="user-badge">PERSONAL ACCOUNT</span>';
-                document.querySelectorAll('.utility-option').forEach(opt => opt.remove());
+
+            if (hasUnitSwitcher) {
+                document.getElementById('unit-switcher-bar').style.display = 'flex';
             }
 
             const now = new Date();
-            const localDateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-            document.getElementById('date').value = localDateStr;
-            
-            fetchExpensesFromCloud();
+            document.getElementById('date').value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+            applyUnitConfiguration();
+            fetchAllUnitsFromCloud();
+        }
+
+        function switchUnit(targetUnit) {
+            if (!hasUnitSwitcher || (targetUnit !== 'basement' && targetUnit !== 'mainfloor')) return;
+            activeUnit = targetUnit;
+            applyUnitConfiguration();
+            populateMonthDropdown();
+            renderExpenses();
+            renderPersonalSummary();
+            checkAndToggleReportVisibility();
+        }
+
+        function applyUnitConfiguration() {
+            const adminFlag = isCurrentUnitAdmin();
+            const categorySelect = document.getElementById('category');
+
+            if (hasUnitSwitcher) {
+                document.getElementById('tab-mainfloor').className = 'unit-tab-btn' + (activeUnit === 'mainfloor' ? ' active-mainfloor' : '');
+                document.getElementById('tab-basement').className = 'unit-tab-btn' + (activeUnit === 'basement' ? ' active-basement' : '');
+            }
+
+            if (activeUnit === 'basement') {
+                document.getElementById('main-page-title').innerText = '253 Herron Mews Basement Household Expense Tracker';
+                if (adminFlag) {
+                    document.getElementById('role-badge').innerHTML = '<span class="admin-badge">ADMIN MODE</span>';
+                } else if (isJaimin) {
+                    document.getElementById('role-badge').innerHTML = '<span class="landlord-badge">LANDLORD / UTILITY MANAGER</span>';
+                } else {
+                    document.getElementById('role-badge').innerHTML = '<span class="user-badge">PERSONAL ACCOUNT</span>';
+                }
+
+                // Category dropdown for Basement
+                if (adminFlag) {
+                    categorySelect.innerHTML = `
+                        <option value="household" selected>General Household (Split)</option>
+                        <option value="shaw">Shaw Internet (8-Way Split)</option>
+                        <option value="enmax">Enmax Electricity (8-Way Split)</option>
+                        <option value="atco">Atco Gas (8-Way Split)</option>
+                    `;
+                } else if (isJaimin) {
+                    categorySelect.innerHTML = `
+                        <option value="shaw" selected>Shaw Internet (8-Way Split)</option>
+                        <option value="enmax">Enmax Electricity (8-Way Split)</option>
+                        <option value="atco">Atco Gas (8-Way Split)</option>
+                    `;
+                } else {
+                    categorySelect.innerHTML = `<option value="household" selected>General Household (Split)</option>`;
+                }
+
+                document.getElementById('actions-col').style.display = adminFlag ? 'table-cell' : 'none';
+                document.getElementById('admin-month-filter').style.display = (adminFlag || isJaimin) ? 'flex' : 'none';
+                document.getElementById('header-pdf-btn').style.display = (adminFlag || isJaimin) ? 'inline-block' : 'none';
+                document.getElementById('calc-btn').innerText = 'Calculate & View Report on Screen';
+                document.getElementById('bsmt-household-transfers-section').style.display = isJaimin ? 'none' : 'block';
+                document.getElementById('mainfloor-report-card').style.display = 'none';
+            } else {
+                document.getElementById('main-page-title').innerText = '253 Herron Mews Main Floor Household Expense Tracker';
+                document.getElementById('role-badge').innerHTML = adminFlag
+                    ? '<span class="admin-badge">ADMIN MODE (MAIN FLOOR)</span>'
+                    : '<span class="user-badge">PERSONAL ACCOUNT</span>';
+
+                // Category dropdown for Main Floor
+                if (adminFlag) {
+                    categorySelect.innerHTML = `
+                        <option value="household" selected>Household Expense (3-way split)</option>
+                        <option value="shaw">Shaw Internet (Utility Bill)</option>
+                        <option value="enmax">Enmax Electricity (Utility Bill)</option>
+                        <option value="atco">Atco Gas (Utility Bill)</option>
+                    `;
+                } else {
+                    categorySelect.innerHTML = `<option value="household" selected>Household Expense (3-way split)</option>`;
+                }
+
+                document.getElementById('actions-col').style.display = adminFlag ? 'table-cell' : 'none';
+                document.getElementById('admin-month-filter').style.display = adminFlag ? 'flex' : 'none';
+                document.getElementById('header-pdf-btn').style.display = adminFlag ? 'inline-block' : 'none';
+                document.getElementById('calc-btn').innerText = 'Calculate Settlement for Selected Month';
+                document.getElementById('basement-report-card').style.display = 'none';
+            }
         }
 
         function getLocalMonthString(date = new Date()) {
-            const year = date.getFullYear();
-            const month = String(date.getMonth() + 1).padStart(2, '0');
-            return `${year}-${month}`;
+            return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
         }
 
         function getPreviousMonthString(currentMonthStr) {
@@ -386,67 +622,77 @@
             return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
         }
 
-        async function fetchExpensesFromCloud() {
+        async function fetchAllUnitsFromCloud() {
             const statusEl = document.getElementById('sync-status');
-            statusEl.innerText = 'Syncing cloud data...';
+            statusEl.innerText = 'Syncing cloud data from Firebase...';
             try {
-                const docSnap = await getDoc(basementDocRef);
-                let recordData = null;
+                const unitsToLoad = hasUnitSwitcher ? ['basement', 'mainfloor'] : [activeUnit];
+                await Promise.all(unitsToLoad.map(async (u) => {
+                    const ref = u === 'basement' ? basementDocRef : mainfloorDocRef;
+                    const snap = await getDoc(ref);
+                    if (snap.exists()) {
+                        const d = snap.data();
+                        unitData[u].expenses = d.expenses || [];
+                        unitData[u].monthlyPayments = d.monthlyPayments || {};
+                        if (u === 'basement') {
+                            if (!unitData[u].monthlyPayments.landlordPayments) unitData[u].monthlyPayments.landlordPayments = {};
+                            if (!unitData[u].monthlyPayments.householdPaid) unitData[u].monthlyPayments.householdPaid = {};
+                        } else {
+                            if (!unitData[u].monthlyPayments.householdPaid) unitData[u].monthlyPayments.householdPaid = {};
+                            if (!unitData[u].monthlyPayments.prevMonthPaid) unitData[u].monthlyPayments.prevMonthPaid = {};
+                            if (!unitData[u].monthlyPayments.currentMonthPaid) unitData[u].monthlyPayments.currentMonthPaid = {};
+                        }
+                        localStorage.setItem(`cached_expenses_${u}`, JSON.stringify(unitData[u].expenses));
+                        localStorage.setItem(`cached_payments_${u}`, JSON.stringify(unitData[u].monthlyPayments));
+                    }
+                }));
 
-                if (docSnap.exists() && docSnap.data().expenses) {
-                    recordData = docSnap.data();
-                } else {
-                    // First-time automatic migration from JSONBin to Firestore
-                    statusEl.innerText = 'Migrating existing records to Firebase...';
-                    const response = await fetch(`https://api.jsonbin.io/v3/b/${JSONBIN_BIN_ID}/latest`, {
-                        headers: { 'X-Master-Key': JSONBIN_MASTER_KEY }
-                    });
-                    if (!response.ok) throw new Error(`Legacy JSONBin returned HTTP ${response.status}`);
-                    const json = await response.json();
-                    recordData = json.record || { expenses: [], monthlyPayments: {} };
-
-                    await setDoc(basementDocRef, {
-                        expenses: recordData.expenses || [],
-                        monthlyPayments: recordData.monthlyPayments || {},
-                        generatedReports: {}
-                    });
-                }
-
-                expenses = recordData.expenses || [];
-                monthlyPayments = recordData.monthlyPayments || {};
-                generatedReports = {}; 
-                
-                if (!monthlyPayments.landlordPayments) monthlyPayments.landlordPayments = {};
-                if (!monthlyPayments.householdPaid) monthlyPayments.householdPaid = {};
-
-                localStorage.setItem('cached_expenses', JSON.stringify(expenses));
-                localStorage.setItem('cached_payments', JSON.stringify(monthlyPayments));
-                
                 statusEl.innerText = 'Connected & Synced (Firebase)';
-                
                 populateMonthDropdown();
                 renderExpenses();
-                computeAndRenderPersonalSummary();
+                renderPersonalSummary();
                 checkAndToggleReportVisibility();
             } catch (err) {
-                console.error('Error fetching cloud data:', err);
-                const cached = localStorage.getItem('cached_expenses');
-                const cachedPayments = localStorage.getItem('cached_payments');
-                if (cached) {
-                    expenses = JSON.parse(cached);
-                    if (cachedPayments) monthlyPayments = JSON.parse(cachedPayments);
-                    if (!monthlyPayments.landlordPayments) monthlyPayments.landlordPayments = {};
-                    if (!monthlyPayments.householdPaid) monthlyPayments.householdPaid = {};
-                    
-                    statusEl.innerText = 'Offline mode: Loaded local cache.';
-                    populateMonthDropdown();
-                    renderExpenses();
-                    computeAndRenderPersonalSummary();
-                    checkAndToggleReportVisibility();
-                } else {
-                    statusEl.innerText = 'Sync failed. Retrying in 5 seconds...';
-                }
-                setTimeout(fetchExpensesFromCloud, 5000);
+                console.error('Error fetching Firebase data:', err);
+                ['basement', 'mainfloor'].forEach(u => {
+                    const ce = localStorage.getItem(`cached_expenses_${u}`);
+                    const cp = localStorage.getItem(`cached_payments_${u}`);
+                    if (ce) unitData[u].expenses = JSON.parse(ce);
+                    if (cp) unitData[u].monthlyPayments = JSON.parse(cp);
+                });
+                statusEl.innerText = 'Offline mode: Loaded local cache. Retrying...';
+                populateMonthDropdown();
+                renderExpenses();
+                renderPersonalSummary();
+                checkAndToggleReportVisibility();
+                setTimeout(fetchAllUnitsFromCloud, 5000);
+            }
+        }
+
+        async function saveActiveUnitToCloud() {
+            const statusEl = document.getElementById('sync-status');
+            statusEl.innerText = 'Saving to Firebase...';
+            const u = activeUnit;
+            const ref = u === 'basement' ? basementDocRef : mainfloorDocRef;
+
+            localStorage.setItem(`cached_expenses_${u}`, JSON.stringify(unitData[u].expenses));
+            localStorage.setItem(`cached_payments_${u}`, JSON.stringify(unitData[u].monthlyPayments));
+
+            try {
+                const payload = {
+                    expenses: unitData[u].expenses,
+                    monthlyPayments: unitData[u].monthlyPayments
+                };
+                if (u === 'basement') payload.generatedReports = {};
+
+                await setDoc(ref, payload);
+                statusEl.innerText = 'Saved to Cloud (Firebase)';
+                return true;
+            } catch (err) {
+                console.error('Error saving to Firebase:', err);
+                statusEl.innerText = 'Cloud save failed! Saved locally.';
+                alert('Warning: Saved locally, but could not sync to Firebase.');
+                return false;
             }
         }
 
@@ -455,8 +701,9 @@
             if (!monthSelect) return;
 
             const selectedBefore = monthSelect.value;
+            const expenses = unitData[activeUnit].expenses;
             const months = [...new Set(expenses.map(e => e.date ? e.date.substring(0, 7) : ''))].filter(Boolean).sort().reverse();
-            
+
             const currentMonth = getLocalMonthString();
             if (!months.includes(currentMonth)) months.unshift(currentMonth);
 
@@ -471,28 +718,6 @@
                 monthSelect.value = selectedBefore;
             } else {
                 monthSelect.value = currentMonth;
-            }
-        }
-
-        async function saveExpensesToCloud() {
-            const statusEl = document.getElementById('sync-status');
-            statusEl.innerText = 'Saving to Firebase...';
-            
-            localStorage.setItem('cached_expenses', JSON.stringify(expenses));
-            localStorage.setItem('cached_payments', JSON.stringify(monthlyPayments));
-
-            try {
-                await setDoc(basementDocRef, {
-                    expenses: expenses,
-                    monthlyPayments: monthlyPayments,
-                    generatedReports: generatedReports
-                });
-                statusEl.innerText = 'Saved to Cloud (Firebase)';
-                return true;
-            } catch (err) {
-                console.error('Error saving to Firebase:', err);
-                statusEl.innerText = 'Cloud save failed! Saved locally.';
-                return false;
             }
         }
 
@@ -511,19 +736,30 @@
                 return;
             }
 
+            if (activeUnit === 'mainfloor' && !isCurrentUnitAdmin()) {
+                category = 'household';
+            }
+
             submitBtn.disabled = true;
             submitBtn.innerText = 'Saving Expense...';
 
-            expenses.push({ id: Date.now(), date, category, paidBy: currentUser, description, amount });
-            
+            unitData[activeUnit].expenses.push({
+                id: Date.now(),
+                date,
+                category,
+                paidBy: currentUser,
+                description,
+                amount
+            });
+
             const newExpenseMonth = date.substring(0, 7);
             populateMonthDropdown();
             document.getElementById('view-month-select').value = newExpenseMonth;
 
             renderExpenses();
-            computeAndRenderPersonalSummary();
+            renderPersonalSummary();
             checkAndToggleReportVisibility();
-            await saveExpensesToCloud();
+            await saveActiveUnitToCloud();
 
             document.getElementById('description').value = '';
             document.getElementById('amount').value = '';
@@ -536,14 +772,17 @@
             list.innerHTML = '';
 
             const selectedMonth = document.getElementById('view-month-select').value;
+            const expenses = unitData[activeUnit].expenses;
             const monthExpenses = expenses.filter(e => e.date && e.date.startsWith(selectedMonth));
 
             const [year, month] = selectedMonth.split('-');
             const monthName = new Date(year, month - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-            document.getElementById('log-title').innerText = `Logged Expenses (${monthName})`;
+            const unitLabel = activeUnit === 'basement' ? 'Basement' : 'Main Floor';
+            document.getElementById('log-title').innerText = `Logged Expenses — ${unitLabel} (${monthName})`;
 
+            const adminFlag = isCurrentUnitAdmin();
             if (monthExpenses.length === 0) {
-                const colSpan = isAdmin ? 6 : 5;
+                const colSpan = adminFlag ? 6 : 5;
                 list.innerHTML = `<tr><td colspan="${colSpan}">No expenses recorded for ${monthName}.</td></tr>`;
                 return;
             }
@@ -552,17 +791,28 @@
 
             monthExpenses.forEach(item => {
                 const row = document.createElement('tr');
-                let actionsCell = isAdmin ? `<td><button class="btn-action btn-edit" onclick="editExpense(${item.id})">Edit</button><button class="btn-action btn-delete" onclick="deleteExpense(${item.id})">Delete</button></td>` : '';
+                const actionsCell = adminFlag
+                    ? `<td><button class="btn-action btn-edit" onclick="editExpense(${item.id})">Edit</button><button class="btn-action btn-delete" onclick="deleteExpense(${item.id})">Delete</button></td>`
+                    : '';
 
-                let divisorNum = (item.date && item.date >= "2026-10") ? 5 : 4;
-                let categoryTag = `<span style="color:#2980b9;">Household (${divisorNum}-Way)</span>`;
-                if (item.category === 'shaw') categoryTag = '<span style="color:#d35400; font-weight:bold;">Shaw Internet (8-Way)</span>';
-                if (item.category === 'enmax') categoryTag = '<span style="color:#f39c12; font-weight:bold;">Enmax Elec (8-Way)</span>';
-                if (item.category === 'atco') categoryTag = '<span style="color:#e74c3c; font-weight:bold;">Atco Gas (8-Way)</span>';
+                let categoryTag = '';
+                if (activeUnit === 'basement') {
+                    const divisorNum = (item.date && item.date >= "2026-10") ? 5 : 4;
+                    categoryTag = `<span style="color:#2980b9;">Household (${divisorNum}-Way)</span>`;
+                    if (item.category === 'shaw') categoryTag = '<span style="color:#d35400; font-weight:bold;">Shaw Internet (8-Way)</span>';
+                    if (item.category === 'enmax') categoryTag = '<span style="color:#f39c12; font-weight:bold;">Enmax Elec (8-Way)</span>';
+                    if (item.category === 'atco') categoryTag = '<span style="color:#e74c3c; font-weight:bold;">Atco Gas (8-Way)</span>';
+                } else {
+                    categoryTag = '<span style="color:#2980b9;">Household Expense (3-way split)</span>';
+                    if (item.category === 'shaw') categoryTag = '<span style="color:#d35400; font-weight:bold;">Shaw Internet</span>';
+                    if (item.category === 'enmax') categoryTag = '<span style="color:#f39c12; font-weight:bold;">Enmax Elec</span>';
+                    if (item.category === 'atco') categoryTag = '<span style="color:#e74c3c; font-weight:bold;">Atco Gas</span>';
+                }
 
+                const formattedPaidBy = item.paidBy ? item.paidBy.charAt(0).toUpperCase() + item.paidBy.slice(1) : '';
                 row.innerHTML = `
                     <td>${item.date}</td>
-                    <td><strong>${item.paidBy}</strong></td>
+                    <td><strong>${formattedPaidBy}</strong></td>
                     <td>${categoryTag}</td>
                     <td class="desc-cell"></td>
                     <td>$${item.amount.toFixed(2)}</td>
@@ -574,12 +824,18 @@
         }
 
         async function editExpense(id) {
-            if (!isAdmin) return;
-            const item = expenses.find(e => e.id === id);
+            if (!isCurrentUnitAdmin()) return;
+            const item = unitData[activeUnit].expenses.find(e => e.id === id);
             if (!item) return;
 
             const newDescription = prompt("Edit Description:", item.description);
             if (newDescription === null) return;
+            const trimmedDesc = newDescription.trim();
+            if (!trimmedDesc) {
+                alert("Description cannot be empty.");
+                return;
+            }
+
             const newAmountStr = prompt("Edit Amount ($):", item.amount);
             if (newAmountStr === null) return;
 
@@ -589,134 +845,110 @@
                 return;
             }
 
-            item.description = newDescription.trim();
+            item.description = trimmedDesc;
             item.amount = newAmount;
 
             renderExpenses();
-            await saveExpensesToCloud();
-            computeAndRenderPersonalSummary();
+            await saveActiveUnitToCloud();
+            renderPersonalSummary();
             checkAndToggleReportVisibility();
         }
 
         async function deleteExpense(id) {
-            if (!isAdmin) return;
+            if (!isCurrentUnitAdmin()) return;
             if (confirm("Delete this expense entry?")) {
-                expenses = expenses.filter(item => item.id !== id);
+                unitData[activeUnit].expenses = unitData[activeUnit].expenses.filter(item => item.id !== id);
                 populateMonthDropdown();
                 renderExpenses();
-                await saveExpensesToCloud();
-                computeAndRenderPersonalSummary();
+                await saveActiveUnitToCloud();
+                renderPersonalSummary();
                 checkAndToggleReportVisibility();
             }
         }
 
-        async function promptHouseholdPayment(month, unitKey, fullDueAmount) {
-            if (!monthlyPayments.householdPaid) monthlyPayments.householdPaid = {};
-            if (!monthlyPayments.householdPaid[month]) monthlyPayments.householdPaid[month] = {};
-
-            const currentPaidVal = monthlyPayments.householdPaid[month][unitKey];
-            let currentPaidAmount = (currentPaidVal === true) ? fullDueAmount : (typeof currentPaidVal === 'number' ? currentPaidVal : 0);
-
-            const inputVal = prompt(`Enter custom amount paid for household balance (Total Pay Required: $${fullDueAmount.toFixed(2)}):`, currentPaidAmount.toFixed(2));
-            if (inputVal === null) return;
-
-            const customAmount = parseFloat(inputVal);
-            if (isNaN(customAmount) || customAmount < 0) {
-                alert("Please enter a valid amount.");
-                return;
-            }
-
-            monthlyPayments.householdPaid[month][unitKey] = customAmount;
-            calculateAndShowReport();
-            computeAndRenderPersonalSummary();
-            await saveExpensesToCloud();
-        }
-
-        async function promptPrevBalancePayment(month, unitKey, fullDueAmount) {
-            const prevMonth = getPreviousMonthString(month);
-            if (!monthlyPayments.householdPaid) monthlyPayments.householdPaid = {};
-            if (!monthlyPayments.householdPaid[prevMonth]) monthlyPayments.householdPaid[prevMonth] = {};
-
-            const currentPaidVal = monthlyPayments.householdPaid[prevMonth][unitKey];
-            let currentPaidAmount = (currentPaidVal === true) ? fullDueAmount : (typeof currentPaidVal === 'number' ? currentPaidVal : 0);
-
-            const inputVal = prompt(`Enter custom amount paid for past due balance (Total Pay Required: $${fullDueAmount.toFixed(2)}):`, currentPaidAmount.toFixed(2));
-            if (inputVal === null) return;
-
-            const customAmount = parseFloat(inputVal);
-            if (isNaN(customAmount) || customAmount < 0) {
-                alert("Please enter a valid amount.");
-                return;
-            }
-
-            monthlyPayments.householdPaid[prevMonth][unitKey] = customAmount;
-            calculateAndShowReport();
-            computeAndRenderPersonalSummary();
-            await saveExpensesToCloud();
-        }
-
-        async function promptLandlordPayment(month, unitKey, fullDueAmount) {
-            if (!monthlyPayments.landlordPayments) monthlyPayments.landlordPayments = {};
-            if (!monthlyPayments.landlordPayments[month]) monthlyPayments.landlordPayments[month] = {};
-
-            const currentPaidVal = monthlyPayments.landlordPayments[month][unitKey];
-            let currentPaidAmount = (currentPaidVal === true) ? fullDueAmount : (typeof currentPaidVal === 'number' ? currentPaidVal : 0);
-
-            const inputVal = prompt(`Enter custom amount paid to Jaimin (Total Pay Required: $${fullDueAmount.toFixed(2)}):`, currentPaidAmount.toFixed(2));
-            if (inputVal === null) return;
-
-            const customAmount = parseFloat(inputVal);
-            if (isNaN(customAmount) || customAmount < 0) {
-                alert("Please enter a valid amount.");
-                return;
-            }
-
-            monthlyPayments.landlordPayments[month][unitKey] = customAmount;
-            calculateAndShowReport();
-            computeAndRenderPersonalSummary();
-            await saveExpensesToCloud();
-        }
-
         function onMonthChange() {
-            delete generatedReports[document.getElementById('view-month-select').value];
+            const selectedMonth = document.getElementById('view-month-select').value;
+            delete generatedReports[activeUnit][selectedMonth];
             renderExpenses();
-            computeAndRenderPersonalSummary();
+            renderPersonalSummary();
             checkAndToggleReportVisibility();
         }
 
         function calculateAndShowReport() {
             const selectedMonth = document.getElementById('view-month-select').value;
-            generatedReports[selectedMonth] = true;
+            generatedReports[activeUnit][selectedMonth] = true;
             checkAndToggleReportVisibility();
         }
 
         function checkAndToggleReportVisibility() {
             const selectedMonth = document.getElementById('view-month-select').value;
-            const isGenerated = generatedReports[selectedMonth] === true;
-            const reportCard = document.getElementById('report-card');
+            const isGenerated = generatedReports[activeUnit][selectedMonth] === true;
+            const bsmtCard = document.getElementById('basement-report-card');
+            const mfCard = document.getElementById('mainfloor-report-card');
 
             if (!isGenerated) {
-                reportCard.style.display = 'none';
+                bsmtCard.style.display = 'none';
+                mfCard.style.display = 'none';
                 return;
             }
 
-            reportCard.style.display = 'block';
-            calculateSettlementForMonth(selectedMonth);
+            if (activeUnit === 'basement') {
+                mfCard.style.display = 'none';
+                bsmtCard.style.display = 'block';
+                calculateBasementSettlement(selectedMonth);
+            } else {
+                bsmtCard.style.display = 'none';
+                mfCard.style.display = 'block';
+                calculateMainFloorSettlement(selectedMonth);
+            }
         }
 
-        function getAllTrackedMonths() {
-            let monthSet = new Set();
-            expenses.forEach(e => { if (e.date) monthSet.add(e.date.substring(0, 7)); });
-            if (monthlyPayments.landlordPayments) Object.keys(monthlyPayments.landlordPayments).forEach(m => monthSet.add(m));
-            if (monthlyPayments.householdPaid) Object.keys(monthlyPayments.householdPaid).forEach(m => monthSet.add(m));
-            monthSet.add(getLocalMonthString());
-            return Array.from(monthSet).sort();
+        // ==================== PERSONAL SUMMARY ROUTER ====================
+        function renderPersonalSummary() {
+            if (activeUnit === 'basement') {
+                renderBasementPersonalSummary();
+            } else {
+                renderMainFloorPersonalSummary();
+            }
         }
 
-        function computeAndRenderPersonalSummary() {
+        function renderBasementPersonalSummary() {
             const container = document.getElementById('personal-summary-content');
+            const expenses = unitData.basement.expenses;
+            const monthlyPayments = unitData.basement.monthlyPayments;
+
             if (isJaimin) {
-                container.innerHTML = `<p>You are the <strong>Landlord / Utility Manager</strong>. All rent and utility shares are collected by you.</p>`;
+                const currentActiveMonth = getLocalMonthString();
+                let monthSet = new Set();
+                expenses.forEach(e => { if (e.date) monthSet.add(e.date.substring(0, 7)); });
+                if (monthlyPayments.landlordPayments) Object.keys(monthlyPayments.landlordPayments).forEach(m => monthSet.add(m));
+
+                let totalOwedToJaimin = 0;
+                Array.from(monthSet).forEach(m => {
+                    if (m >= currentActiveMonth) return;
+                    const mExpenses = expenses.filter(e => e.date && e.date.startsWith(m));
+                    let shaw = 0, enmax = 0, atco = 0;
+                    mExpenses.forEach(item => {
+                        if (item.category === 'shaw') shaw += item.amount;
+                        else if (item.category === 'enmax') enmax += item.amount;
+                        else if (item.category === 'atco') atco += item.amount;
+                    });
+                    const uPerPerson = (shaw + enmax + atco) / TOTAL_UTILITY_RESIDENTS;
+                    [
+                        { key: "Biren & Manali", mult: 2, rent: 650 },
+                        { key: "Akshay & Kunjal", mult: 2, rent: 650 },
+                        { key: "Biju", mult: 1, rent: 0 }
+                    ].forEach(u => {
+                        const due = (uPerPerson * u.mult) + u.rent;
+                        const rec = monthlyPayments.landlordPayments?.[m]?.[u.key];
+                        const paid = (rec === true || (typeof rec === 'number' && rec >= due - 0.005)) ? due : (typeof rec === 'number' ? rec : 0);
+                        if (due - paid > 0.005) totalOwedToJaimin += (due - paid);
+                    });
+                });
+
+                container.innerHTML = totalOwedToJaimin > 0.005
+                    ? `<p>🏠 <strong>Basement Landlord Standing:</strong> Total unpaid rent & utilities owed to you from past months: <span class="gets-back">+$${totalOwedToJaimin.toFixed(2)}</span> (Select a month below and click <strong>Calculate & View Report</strong> to record payments).</p>`
+                    : `<p>🏠 <strong>Basement Landlord Standing:</strong> <span class="gets-back">All past Basement rent & utility shares collected ✓</span></p>`;
                 return;
             }
 
@@ -726,10 +958,14 @@
             let currentActiveMonth = getLocalMonthString();
             let previousMonth = getPreviousMonthString(currentActiveMonth);
 
-            let allMonths = getAllTrackedMonths();
-            let totalUnpaidLandlordDebt = 0;
+            let monthSet = new Set();
+            expenses.forEach(e => { if (e.date) monthSet.add(e.date.substring(0, 7)); });
+            if (monthlyPayments.landlordPayments) Object.keys(monthlyPayments.landlordPayments).forEach(m => monthSet.add(m));
+            if (monthlyPayments.householdPaid) Object.keys(monthlyPayments.householdPaid).forEach(m => monthSet.add(m));
+            monthSet.add(currentActiveMonth);
 
-            allMonths.forEach(m => {
+            let totalUnpaidLandlordDebt = 0;
+            Array.from(monthSet).sort().forEach(m => {
                 if (m >= currentActiveMonth) return;
                 let mExpenses = expenses.filter(e => e.date && e.date.startsWith(m));
                 if (mExpenses.length === 0 && (!monthlyPayments.landlordPayments?.[m]?.[landlordKey])) return;
@@ -753,7 +989,7 @@
             let prevMonthExpenses = expenses.filter(e => e.date && e.date.startsWith(previousMonth));
             let householdTotal = 0;
             let unitHouseholdSpent = { "Biren": 0, "Akshay & Kunjalbhabhi": 0, "Biju": 0 };
-            
+
             prevMonthExpenses.forEach(item => {
                 if (!['shaw', 'enmax', 'atco'].includes(item.category)) {
                     householdTotal += item.amount;
@@ -763,12 +999,14 @@
                 }
             });
 
-            // STRICTLY evaluate divisor based on previous month string comparison
             const prevDivisor = (previousMonth >= "2026-10") ? 5 : 4;
             const householdSharePerShare = householdTotal / prevDivisor;
             const unitShareCounts = { "Biren": 2, "Akshay & Kunjalbhabhi": 2, "Biju": 1 };
-            
+
             let householdTransfersText = "";
+            const [pYr, pMo] = previousMonth.split('-');
+            const prevMonthName = new Date(pYr, pMo - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+
             if (householdTotal > 0) {
                 let debtors = [], creditors = [];
                 ["Biren", "Akshay & Kunjalbhabhi", "Biju"].forEach(uk => {
@@ -789,7 +1027,7 @@
                 while (tempDebtors.length > 0 && tempCreditors.length > 0) {
                     let debtor = tempDebtors[0], creditor = tempCreditors[0];
                     let transferAmount = Math.min(debtor.amount, creditor.amount);
-                    
+
                     if (debtor.person === userUnitKey) {
                         const toName = creditor.person === "Biren" ? "Biren & Manali" : (creditor.person === "Akshay & Kunjalbhabhi" ? "Akshay & Kunjal" : creditor.person);
                         userTransfers.push(`You pay <strong>${toName}</strong>: <span class="pay-amt">-$${transferAmount.toFixed(2)}</span>`);
@@ -804,31 +1042,176 @@
                     if (creditor.amount < 0.01) tempCreditors.shift();
                 }
 
-                const [pYr, pMo] = previousMonth.split('-');
-                const prevMonthName = new Date(pYr, pMo - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-
-                if (userTransfers.length > 0) {
-                    householdTransfersText = `<p>🛒 <strong>Household Standing (${prevMonthName}, ${prevDivisor}-Way Split):</strong> ${userTransfers.join(' | ')}</p>`;
-                } else {
-                    householdTransfersText = `<p>🛒 <strong>Household Standing (${prevMonthName}, ${prevDivisor}-Way Split):</strong> <span class="gets-back">All settled up for previous month ✓</span></p>`;
-                }
+                householdTransfersText = userTransfers.length > 0
+                    ? `<p>🛒 <strong>Household Standing (${prevMonthName}, ${prevDivisor}-Way Split):</strong> ${userTransfers.join(' | ')}</p>`
+                    : `<p>🛒 <strong>Household Standing (${prevMonthName}, ${prevDivisor}-Way Split):</strong> <span class="gets-back">All settled up for previous month ✓</span></p>`;
             } else {
-                const [pYr, pMo] = previousMonth.split('-');
-                const prevMonthName = new Date(pYr, pMo - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
                 householdTransfersText = `<p>🛒 <strong>Household Standing (${prevMonthName}):</strong> No household expenses logged for previous month.</p>`;
             }
 
-            let html = '';
-            if (totalUnpaidLandlordDebt > 0.005) {
-                html += `<p>⚠️ <strong>Past Rent & Utilities Pay Required to Jaimin:</strong> <span class="pay-amt">-$${totalUnpaidLandlordDebt.toFixed(2)}</span></p>`;
-            } else {
-                html += `<p>✅ <strong>Rent & Utilities:</strong> <span class="gets-back">All past dues settled up ✓</span></p>`;
-            }
+            let html = totalUnpaidLandlordDebt > 0.005
+                ? `<p>⚠️ <strong>Past Rent & Utilities Pay Required to Jaimin:</strong> <span class="pay-amt">-$${totalUnpaidLandlordDebt.toFixed(2)}</span></p>`
+                : `<p>✅ <strong>Rent & Utilities:</strong> <span class="gets-back">All past dues settled up ✓</span></p>`;
             html += householdTransfersText;
             container.innerHTML = html;
         }
 
-        function calculateSettlementForMonth(selectedMonth) {
+        function getMainFloorMonthNetForShare(targetMonthYM, shareUnit) {
+            const prevExpenses = unitData.mainfloor.expenses.filter(e => e.date && e.date.startsWith(targetMonthYM));
+            if (prevExpenses.length === 0 || !mfActiveShares.includes(shareUnit)) return 0;
+
+            let householdTotal = 0, shawTotal = 0, enmaxTotal = 0, atcoTotal = 0;
+            const shareSpent = { "Jigneshkumar": 0, "Jaimin & Ishani": 0 };
+            const shareUtilitySpent = { "Jigneshkumar": 0, "Jaimin & Ishani": 0 };
+
+            prevExpenses.forEach(item => {
+                const key = (item.paidBy || '').toLowerCase().trim();
+                const sUnit = mfUserToShareMap[key];
+                if (!sUnit || !mfActiveShares.includes(sUnit)) return;
+
+                if (item.category === 'shaw') { shawTotal += item.amount; shareUtilitySpent[sUnit] += item.amount; }
+                else if (item.category === 'enmax') { enmaxTotal += item.amount; shareUtilitySpent[sUnit] += item.amount; }
+                else if (item.category === 'atco') { atcoTotal += item.amount; shareUtilitySpent[sUnit] += item.amount; }
+                else { householdTotal += item.amount; shareSpent[sUnit] += item.amount; }
+            });
+
+            const utilityRatio = 3 / TOTAL_UTILITY_RESIDENTS;
+            const householdCostPerShare = householdTotal / TOTAL_MF_HOUSEHOLD_SHARES;
+            const utilitySharePerResident = (shawTotal + enmaxTotal + atcoTotal) / TOTAL_UTILITY_RESIDENTS;
+            const residentCountMap = { "Jigneshkumar": 1, "Jaimin & Ishani": 2 };
+
+            const paid = (shareSpent[shareUnit] || 0) + ((shareUtilitySpent[shareUnit] || 0) * utilityRatio);
+            const totalTarget = (householdCostPerShare * mfHouseholdShareWeights[shareUnit]) + (utilitySharePerResident * residentCountMap[shareUnit]);
+            return paid - totalTarget;
+        }
+
+        function renderMainFloorPersonalSummary() {
+            const container = document.getElementById('personal-summary-content');
+            const expenses = unitData.mainfloor.expenses;
+            const monthlyPayments = unitData.mainfloor.monthlyPayments;
+            const currentYM = getLocalMonthString();
+            const userShareUnit = mfUserToShareMap[normalizedKey] || "Jaimin & Ishani";
+            const otherShareUnit = mfActiveShares.find(s => s !== userShareUnit) || "Jigneshkumar";
+
+            const recordedMonths = Array.from(new Set(expenses.map(e => e.date ? e.date.slice(0, 7) : '')))
+                .filter(ym => ym < currentYM && ym > "2026-07")
+                .sort()
+                .reverse();
+
+            if (recordedMonths.length === 0) {
+                container.innerHTML = `<p>🛒 <strong>Household Standing (Main Floor):</strong> <span class="gets-back">No previous month expenses recorded ✓</span></p>`;
+                return;
+            }
+
+            const targetPrevMonthYM = recordedMonths[0];
+            const [pYear, pMonthNum] = targetPrevMonthYM.split('-');
+            const prevMonthLabel = new Date(pYear, pMonthNum - 1).toLocaleString('default', { month: 'long', year: 'numeric' });
+
+            const netForMonth = getMainFloorMonthNetForShare(targetPrevMonthYM, userShareUnit);
+            let customPaid = (monthlyPayments.currentMonthPaid?.[targetPrevMonthYM]?.[userShareUnit]) || 0;
+            let effectivePaid = (customPaid === true || customPaid >= Math.abs(netForMonth) - 0.005)
+                ? Math.abs(netForMonth)
+                : (typeof customPaid === 'number' && customPaid > 0 ? customPaid : 0);
+
+            let adjustedNet = netForMonth;
+            if (netForMonth < -0.005) adjustedNet = netForMonth + effectivePaid;
+            else if (netForMonth > 0.005) adjustedNet = netForMonth - effectivePaid;
+
+            if (isBiren) {
+                // Admin overview for Biren when viewing Main Floor
+                if (Math.abs(adjustedNet) <= 0.005) {
+                    container.innerHTML = `<p>🛒 <strong>Main Floor Standing (${prevMonthLabel}):</strong> <span class="gets-back">Jaimin & Ishani and Jigneshkumar are fully settled ($0.00) ✓</span></p>`;
+                } else if (adjustedNet < -0.005) {
+                    container.innerHTML = `<p>🛒 <strong>Main Floor Standing (${prevMonthLabel}):</strong> <strong>Jaimin & Ishani</strong> owe <strong>Jigneshkumar</strong>: <span class="pay-amt">$${Math.abs(adjustedNet).toFixed(2)}</span></p>`;
+                } else {
+                    container.innerHTML = `<p>🛒 <strong>Main Floor Standing (${prevMonthLabel}):</strong> <strong>Jigneshkumar</strong> owes <strong>Jaimin & Ishani</strong>: <span class="gets-back">$${Math.abs(adjustedNet).toFixed(2)}</span></p>`;
+                }
+                return;
+            }
+
+            if (adjustedNet < -0.005) {
+                container.innerHTML = `<p>🛒 <strong>Household Standing (${prevMonthLabel}):</strong> You pay <strong style="color:#c0392b;">${otherShareUnit}</strong>: <span class="pay-amt">-$${Math.abs(adjustedNet).toFixed(2)}</span></p>`;
+            } else if (adjustedNet > 0.005) {
+                container.innerHTML = `<p>🛒 <strong>Household Standing (${prevMonthLabel}):</strong> <strong style="color:#27ae60;">${otherShareUnit}</strong> pays you: <span class="gets-back">+$${Math.abs(adjustedNet).toFixed(2)}</span></p>`;
+            } else {
+                container.innerHTML = `<p>🛒 <strong>Household Standing (${prevMonthLabel}):</strong> <span class="gets-back">Fully settled ($0.00) ✓</span></p>`;
+            }
+        }
+
+        // ==================== BASEMENT SETTLEMENT & PAYMENTS ====================
+        async function promptLandlordPayment(month, unitKey, fullDueAmount) {
+            const mp = unitData.basement.monthlyPayments;
+            if (!mp.landlordPayments) mp.landlordPayments = {};
+            if (!mp.landlordPayments[month]) mp.landlordPayments[month] = {};
+
+            const currentPaidVal = mp.landlordPayments[month][unitKey];
+            const currentPaidAmount = (currentPaidVal === true) ? fullDueAmount : (typeof currentPaidVal === 'number' ? currentPaidVal : 0);
+
+            const inputVal = prompt(`Enter custom amount paid to Jaimin (Total Pay Required: $${fullDueAmount.toFixed(2)}):`, currentPaidAmount.toFixed(2));
+            if (inputVal === null) return;
+
+            const customAmount = parseFloat(inputVal);
+            if (isNaN(customAmount) || customAmount < 0) {
+                alert("Please enter a valid amount.");
+                return;
+            }
+
+            mp.landlordPayments[month][unitKey] = customAmount;
+            calculateAndShowReport();
+            renderPersonalSummary();
+            await saveActiveUnitToCloud();
+        }
+
+        async function promptHouseholdPayment(month, unitKey, fullDueAmount) {
+            const mp = unitData.basement.monthlyPayments;
+            if (!mp.householdPaid) mp.householdPaid = {};
+            if (!mp.householdPaid[month]) mp.householdPaid[month] = {};
+
+            const currentPaidVal = mp.householdPaid[month][unitKey];
+            const currentPaidAmount = (currentPaidVal === true) ? fullDueAmount : (typeof currentPaidVal === 'number' ? currentPaidVal : 0);
+
+            const inputVal = prompt(`Enter custom amount paid for household balance (Total Pay Required: $${fullDueAmount.toFixed(2)}):`, currentPaidAmount.toFixed(2));
+            if (inputVal === null) return;
+
+            const customAmount = parseFloat(inputVal);
+            if (isNaN(customAmount) || customAmount < 0) {
+                alert("Please enter a valid amount.");
+                return;
+            }
+
+            mp.householdPaid[month][unitKey] = customAmount;
+            calculateAndShowReport();
+            renderPersonalSummary();
+            await saveActiveUnitToCloud();
+        }
+
+        async function promptPrevBalancePayment(month, unitKey, fullDueAmount) {
+            const prevMonth = getPreviousMonthString(month);
+            const mp = unitData.basement.monthlyPayments;
+            if (!mp.householdPaid) mp.householdPaid = {};
+            if (!mp.householdPaid[prevMonth]) mp.householdPaid[prevMonth] = {};
+
+            const currentPaidVal = mp.householdPaid[prevMonth][unitKey];
+            const currentPaidAmount = (currentPaidVal === true) ? fullDueAmount : (typeof currentPaidVal === 'number' ? currentPaidVal : 0);
+
+            const inputVal = prompt(`Enter custom amount paid for past due balance (Total Pay Required: $${fullDueAmount.toFixed(2)}):`, currentPaidAmount.toFixed(2));
+            if (inputVal === null) return;
+
+            const customAmount = parseFloat(inputVal);
+            if (isNaN(customAmount) || customAmount < 0) {
+                alert("Please enter a valid amount.");
+                return;
+            }
+
+            mp.householdPaid[prevMonth][unitKey] = customAmount;
+            calculateAndShowReport();
+            renderPersonalSummary();
+            await saveActiveUnitToCloud();
+        }
+
+        function calculateBasementSettlement(selectedMonth) {
+            const expenses = unitData.basement.expenses;
+            const monthlyPayments = unitData.basement.monthlyPayments;
             const prevMonth = getPreviousMonthString(selectedMonth);
             let prevMonthUnpaidDebts = {};
             let prevMonthOriginalDebts = {};
@@ -839,7 +1222,6 @@
                 { key: "Biju", name: "Biju", utilityMultiplier: 1, rent: rentDistribution["Biju"] }
             ];
 
-            // STRICTLY evaluate previous month divisor based on whether previous month is >= 2026-10
             const prevDivisor = (prevMonth >= "2026-10") ? 5 : 4;
             const prevExpenses = expenses.filter(e => e.date && e.date.startsWith(prevMonth));
             if (prevExpenses.length > 0) {
@@ -864,7 +1246,7 @@
                         const totalPayRequired = Math.abs(netBeforePayment);
                         prevMonthOriginalDebts[unitKey] = totalPayRequired;
                         const recordVal = monthlyPayments.householdPaid?.[prevMonth]?.[unitKey];
-                        let paidAmount = (recordVal === true) ? totalPayRequired : (typeof recordVal === 'number' ? recordVal : 0);
+                        const paidAmount = (recordVal === true) ? totalPayRequired : (typeof recordVal === 'number' ? recordVal : 0);
                         prevMonthUnpaidDebts[unitKey] = Math.max(0, totalPayRequired - paidAmount);
                     } else {
                         prevMonthOriginalDebts[unitKey] = 0;
@@ -881,8 +1263,8 @@
             const [pYear, pMonth] = prevMonth.split('-');
             const prevMonthName = new Date(pYear, pMonth - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 
-            document.getElementById('report-title').innerText = `Household Expense Settlement Report (${monthName})`;
-            document.getElementById('prev-balance-section-title').innerText = `4. Previous Month Unpaid Balances (${prevMonthName})`;
+            document.getElementById('bsmt-report-title').innerText = `Household Expense Settlement Report — Basement (${monthName})`;
+            document.getElementById('bsmt-prev-balance-section-title').innerText = `4. Previous Month Unpaid Balances (${prevMonthName})`;
 
             let householdTotal = 0, shawTotal = 0, enmaxTotal = 0, atcoTotal = 0;
             let unitHouseholdSpent = { "Biren": 0, "Akshay & Kunjalbhabhi": 0, "Biju": 0 };
@@ -899,43 +1281,40 @@
                 }
             });
 
-            // STRICTLY evaluate selected month divisor: >= 2026-10 is 5-way, else 4-way
             const currentDivisor = (selectedMonth >= "2026-10") ? 5 : 4;
             const householdSharePerShare = householdTotal / currentDivisor;
             const utilitySharePerPerson = (shawTotal + enmaxTotal + atcoTotal) / TOTAL_UTILITY_RESIDENTS;
             const basementTotalContribution = utilitySharePerPerson * 5;
 
-            const splitLabelEl = document.getElementById('household-split-label');
-            if (splitLabelEl) splitLabelEl.innerText = currentDivisor;
+            document.getElementById('bsmt-household-split-label').innerText = currentDivisor;
+            document.getElementById('bsmt-household-total').innerText = householdTotal.toFixed(2);
+            document.getElementById('bsmt-household-share').innerText = householdSharePerShare.toFixed(2);
+            document.getElementById('bsmt-shaw-total').innerText = shawTotal.toFixed(2);
+            document.getElementById('bsmt-shaw-share').innerText = (shawTotal / TOTAL_UTILITY_RESIDENTS).toFixed(2);
+            document.getElementById('bsmt-enmax-total').innerText = enmaxTotal.toFixed(2);
+            document.getElementById('bsmt-enmax-share').innerText = (enmaxTotal / TOTAL_UTILITY_RESIDENTS).toFixed(2);
+            document.getElementById('bsmt-atco-total').innerText = atcoTotal.toFixed(2);
+            document.getElementById('bsmt-atco-share').innerText = (atcoTotal / TOTAL_UTILITY_RESIDENTS).toFixed(2);
+            document.getElementById('bsmt-utility-total').innerText = (shawTotal + enmaxTotal + atcoTotal).toFixed(2);
+            document.getElementById('bsmt-basement-total').innerText = basementTotalContribution.toFixed(2);
 
-            document.getElementById('household-total').innerText = householdTotal.toFixed(2);
-            document.getElementById('household-share').innerText = householdSharePerShare.toFixed(2);
-            document.getElementById('shaw-total').innerText = shawTotal.toFixed(2);
-            document.getElementById('shaw-share').innerText = (shawTotal / TOTAL_UTILITY_RESIDENTS).toFixed(2);
-            document.getElementById('enmax-total').innerText = enmaxTotal.toFixed(2);
-            document.getElementById('enmax-share').innerText = (enmaxTotal / TOTAL_UTILITY_RESIDENTS).toFixed(2);
-            document.getElementById('atco-total').innerText = atcoTotal.toFixed(2);
-            document.getElementById('atco-share').innerText = (atcoTotal / TOTAL_UTILITY_RESIDENTS).toFixed(2);
-            document.getElementById('utility-total').innerText = (shawTotal + enmaxTotal + atcoTotal).toFixed(2);
-            document.getElementById('basement-total').innerText = basementTotalContribution.toFixed(2);
-
-            const spendingBody = document.getElementById('spending-breakdown-list');
+            const adminFlag = isCurrentUnitAdmin();
+            const spendingBody = document.getElementById('bsmt-spending-breakdown-list');
             spendingBody.innerHTML = '';
 
             landlordRows.forEach(rowInfo => {
                 const personUtilityTotal = utilitySharePerPerson * rowInfo.utilityMultiplier;
                 const totalDueJaimin = personUtilityTotal + rowInfo.rent;
                 const recordVal = monthlyPayments.landlordPayments?.[selectedMonth]?.[rowInfo.key];
-                let paidAmount = (recordVal === true || (typeof recordVal === 'number' && recordVal >= totalDueJaimin - 0.005)) ? totalDueJaimin : (typeof recordVal === 'number' ? recordVal : 0);
+                const paidAmount = (recordVal === true || (typeof recordVal === 'number' && recordVal >= totalDueJaimin - 0.005)) ? totalDueJaimin : (typeof recordVal === 'number' ? recordVal : 0);
                 const remainingDue = totalDueJaimin - paidAmount;
                 const isFullyPaid = (totalDueJaimin > 0 && remainingDue <= 0.005) || (totalDueJaimin === 0);
 
-                let actionLabel = isFullyPaid ? 'Paid & Settled ✓' : (remainingDue > 0 ? `Pay $${remainingDue.toFixed(2)}` : 'Enter Payment');
+                const actionLabel = isFullyPaid ? 'Paid & Settled ✓' : (remainingDue > 0 ? `Pay $${remainingDue.toFixed(2)}` : 'Enter Payment');
                 let actionCell = `<td><span class="${isFullyPaid ? 'gets-back' : 'pay-amt'}">${isFullyPaid ? 'Paid & Settled ✓' : `Owing: $${remainingDue.toFixed(2)}`}</span></td>`;
-                
+
                 const allowedUsers = rowInfo.key === 'Biren & Manali' ? ['Biren', 'Manali'] : (rowInfo.key === 'Akshay & Kunjal' ? ['Akshay', 'Kunjalbhabhi'] : [rowInfo.key]);
-                
-                if (isAdmin || isJaimin || allowedUsers.includes(currentUser)) {
+                if (adminFlag || isJaimin || allowedUsers.includes(currentUser)) {
                     actionCell = `<td><button class="btn-action ${isFullyPaid ? 'btn-paid' : 'btn-unpaid'}" onclick="promptLandlordPayment('${selectedMonth}', '${rowInfo.key}', ${totalDueJaimin})">${actionLabel}</button></td>`;
                 }
 
@@ -950,10 +1329,10 @@
                 spendingBody.appendChild(row);
             });
 
-            // Settlement & Transfers
+            // Internal Household Transfers & Settlement
             let debtors = [], creditors = [];
             const unitShareCounts = { "Biren": 2, "Akshay & Kunjalbhabhi": 2, "Biju": 1 };
-            const settlementBody = document.getElementById('settlement-list');
+            const settlementBody = document.getElementById('bsmt-settlement-list');
             settlementBody.innerHTML = '';
 
             householdUnits.forEach(unitKey => {
@@ -961,24 +1340,20 @@
                 const targetShare = householdSharePerShare * unitShareCounts[unitKey];
                 const net = paid - targetShare;
                 const recordVal = monthlyPayments.householdPaid?.[selectedMonth]?.[unitKey];
-                let paidAmount = (recordVal === true) ? Math.abs(net) : (typeof recordVal === 'number' ? recordVal : 0);
-                
+                const paidAmount = (recordVal === true) ? Math.abs(net) : (typeof recordVal === 'number' ? recordVal : 0);
+
                 let adjustedNet = net;
-                if (net < 0) {
-                    adjustedNet = Math.min(0, net + paidAmount);
-                } else if (net > 0) {
-                    adjustedNet = Math.max(0, net - paidAmount);
-                }
+                if (net < 0) adjustedNet = Math.min(0, net + paidAmount);
+                else if (net > 0) adjustedNet = Math.max(0, net - paidAmount);
 
                 const isFullyPaid = Math.abs(adjustedNet) <= 0.005;
-                let owingAmount = Math.abs(adjustedNet);
-                let actionLabel = isFullyPaid ? 'Paid & Settled ✓' : (adjustedNet < 0 ? `Pay $${owingAmount.toFixed(2)}` : 'Paid & Settled ✓');
+                const owingAmount = Math.abs(adjustedNet);
+                const actionLabel = isFullyPaid ? 'Paid & Settled ✓' : (adjustedNet < 0 ? `Pay $${owingAmount.toFixed(2)}` : 'Paid & Settled ✓');
                 let actionCell = `<td><span class="${isFullyPaid ? 'gets-back' : 'pay-amt'}">${isFullyPaid ? 'Paid & Settled ✓' : `Owing: -$${owingAmount.toFixed(2)}`}</span></td>`;
-                
+
                 const allowedUsers = unitKey === 'Biren' ? ['Biren', 'Manali'] : (unitKey === 'Akshay & Kunjalbhabhi' ? ['Akshay', 'Kunjalbhabhi'] : [unitKey]);
-                if (isAdmin || isJaimin || allowedUsers.includes(currentUser)) {
-                    const btnClass = isFullyPaid ? 'btn-paid' : 'btn-unpaid';
-                    actionCell = `<td><button class="btn-action ${btnClass}" onclick="promptHouseholdPayment('${selectedMonth}', '${unitKey}', ${Math.abs(net)})">${actionLabel}</button></td>`;
+                if (adminFlag || isJaimin || allowedUsers.includes(currentUser)) {
+                    actionCell = `<td><button class="btn-action ${isFullyPaid ? 'btn-paid' : 'btn-unpaid'}" onclick="promptHouseholdPayment('${selectedMonth}', '${unitKey}', ${Math.abs(net)})">${actionLabel}</button></td>`;
                 }
 
                 if (adjustedNet > 0.005) creditors.push({ person: unitKey, amount: adjustedNet });
@@ -1010,27 +1385,27 @@
                 if (creditor.amount < 0.01) tempCreditors.shift();
             }
 
-            const transfersList = document.getElementById('transfers-list');
-            transfersList.innerHTML = transferListDetailed.length === 0 ? '<li>Everyone is settled up equally for current household expenses!</li>' : transferListDetailed.map(t => {
-                const fName = t.from === "Biren" ? "Biren & Manali" : (t.from === "Akshay & Kunjalbhabhi" ? "Akshay & Kunjal" : t.from);
-                const tName = t.to === "Biren" ? "Biren & Manali" : (t.to === "Akshay & Kunjalbhabhi" ? "Akshay & Kunjal" : t.to);
-                return `<li><strong>${fName}</strong> Pay <strong>${tName}</strong>: <span style="color:#27ae60; font-weight:bold;">$${t.amount.toFixed(2)}</span></li>`;
-            }).join('');
+            const transfersList = document.getElementById('bsmt-transfers-list');
+            transfersList.innerHTML = transferListDetailed.length === 0
+                ? '<li>Everyone is settled up equally for current household expenses!</li>'
+                : transferListDetailed.map(t => {
+                    const fName = t.from === "Biren" ? "Biren & Manali" : (t.from === "Akshay & Kunjalbhabhi" ? "Akshay & Kunjal" : t.from);
+                    const tName = t.to === "Biren" ? "Biren & Manali" : (t.to === "Akshay & Kunjalbhabhi" ? "Akshay & Kunjal" : t.to);
+                    return `<li><strong>${fName}</strong> Pay <strong>${tName}</strong>: <span style="color:#27ae60; font-weight:bold;">$${t.amount.toFixed(2)}</span></li>`;
+                }).join('');
 
-            // Previous Balances
-            const prevBalanceBody = document.getElementById('prev-balance-list');
+            const prevBalanceBody = document.getElementById('bsmt-prev-balance-list');
             prevBalanceBody.innerHTML = '';
             householdUnits.forEach(unitKey => {
                 const originalDebt = prevMonthOriginalDebts[unitKey] || 0;
                 const prevBalance = prevMonthUnpaidDebts[unitKey] || 0;
                 const displayName = unitKey === "Biren" ? "Biren & Manali" : (unitKey === "Akshay & Kunjalbhabhi" ? "Akshay & Kunjal" : unitKey);
-                
+
                 let paymentCell = `<td><span style="color:#27ae60; font-weight:bold;">No Past Due ✓</span></td>`;
                 if (originalDebt > 0) {
                     const isPaid = prevBalance <= 0.005;
-                    let actionLabel = isPaid ? 'Paid & Settled ✓' : `Pay $${prevBalance.toFixed(2)}`;
-                    const btnClass = isPaid ? 'btn-paid' : 'btn-unpaid';
-                    paymentCell = `<td><button class="btn-action ${btnClass}" onclick="promptPrevBalancePayment('${selectedMonth}', '${unitKey}', ${originalDebt})">${actionLabel}</button></td>`;
+                    const actionLabel = isPaid ? 'Paid & Settled ✓' : `Pay $${prevBalance.toFixed(2)}`;
+                    paymentCell = `<td><button class="btn-action ${isPaid ? 'btn-paid' : 'btn-unpaid'}" onclick="promptPrevBalancePayment('${selectedMonth}', '${unitKey}', ${originalDebt})">${actionLabel}</button></td>`;
                 }
 
                 const row = document.createElement('tr');
@@ -1043,11 +1418,329 @@
             });
         }
 
-        async function exportToPDF() {
-            try {
-                const selectedMonth = document.getElementById('view-month-select').value;
-                calculateSettlementForMonth(selectedMonth);
+        // ==================== MAIN FLOOR SETTLEMENT & PAYMENTS ====================
+        async function promptForPrevMonthPayment(month, shareUnit, totalOwed) {
+            if (!isCurrentUnitAdmin()) return;
+            const mp = unitData.mainfloor.monthlyPayments;
+            const prevMonthYM = getPreviousMonthString(month);
+            const currentRecorded = (mp.prevMonthPaid?.[month]?.[shareUnit]) || (mp.currentMonthPaid?.[prevMonthYM]?.[shareUnit]) || 0;
+            const defaultPromptVal = currentRecorded > 0 ? currentRecorded : totalOwed;
 
+            const inputStr = prompt(
+                `Enter payment amount for ${shareUnit} (Max owed: $${totalOwed.toFixed(2)}):\n\n(Enter 0 to clear the payment record)`,
+                defaultPromptVal.toFixed(2)
+            );
+            if (inputStr === null) return;
+
+            const parsed = parseFloat(inputStr);
+            if (isNaN(parsed) || parsed < 0) {
+                alert("Please enter a valid positive amount.");
+                return;
+            }
+
+            const newPaidAmount = Math.min(parsed, totalOwed);
+            if (!mp.prevMonthPaid) mp.prevMonthPaid = {};
+            if (!mp.prevMonthPaid[month]) mp.prevMonthPaid[month] = {};
+            mp.prevMonthPaid[month][shareUnit] = newPaidAmount;
+
+            if (!mp.currentMonthPaid) mp.currentMonthPaid = {};
+            if (!mp.currentMonthPaid[prevMonthYM]) mp.currentMonthPaid[prevMonthYM] = {};
+            mp.currentMonthPaid[prevMonthYM][shareUnit] = newPaidAmount;
+
+            calculateAndShowReport();
+            renderPersonalSummary();
+            await saveActiveUnitToCloud();
+        }
+
+        async function promptForCurrentMonthPayment(month, shareUnit, totalOwed) {
+            if (!isCurrentUnitAdmin()) return;
+            const mp = unitData.mainfloor.monthlyPayments;
+            const currentRecorded = (mp.currentMonthPaid?.[month]?.[shareUnit]) || 0;
+            const defaultPromptVal = currentRecorded > 0 ? currentRecorded : totalOwed;
+
+            const inputStr = prompt(
+                `Enter payment amount for ${shareUnit} (Max owed: $${totalOwed.toFixed(2)}):\n\n(Enter 0 to clear the payment record)`,
+                defaultPromptVal.toFixed(2)
+            );
+            if (inputStr === null) return;
+
+            const parsed = parseFloat(inputStr);
+            if (isNaN(parsed) || parsed < 0) {
+                alert("Please enter a valid positive amount.");
+                return;
+            }
+
+            const newPaidAmount = Math.min(parsed, totalOwed);
+            if (!mp.currentMonthPaid) mp.currentMonthPaid = {};
+            if (!mp.currentMonthPaid[month]) mp.currentMonthPaid[month] = {};
+            mp.currentMonthPaid[month][shareUnit] = newPaidAmount;
+
+            const [y, mNum] = month.split('-').map(Number);
+            const nextDate = new Date(y, mNum, 1);
+            const nextMonthYM = `${nextDate.getFullYear()}-${String(nextDate.getMonth() + 1).padStart(2, '0')}`;
+            if (!mp.prevMonthPaid) mp.prevMonthPaid = {};
+            if (!mp.prevMonthPaid[nextMonthYM]) mp.prevMonthPaid[nextMonthYM] = {};
+            mp.prevMonthPaid[nextMonthYM][shareUnit] = newPaidAmount;
+
+            calculateAndShowReport();
+            renderPersonalSummary();
+            await saveActiveUnitToCloud();
+        }
+
+        function calculateMainFloorSettlement(selectedMonth) {
+            const expenses = unitData.mainfloor.expenses;
+            const monthlyPayments = unitData.mainfloor.monthlyPayments;
+            const prevMonth = getPreviousMonthString(selectedMonth);
+            let prevMonthOwedMap = {};
+
+            if (prevMonth > "2026-07") {
+                const prevExpenses = expenses.filter(e => e.date && e.date.startsWith(prevMonth));
+                if (prevExpenses.length > 0) {
+                    let prevHouseholdTotal = 0, prevShawTotal = 0, prevEnmaxTotal = 0, prevAtcoTotal = 0;
+                    const prevShareSpent = { "Jigneshkumar": 0, "Jaimin & Ishani": 0 };
+                    const prevShareUtilitySpent = { "Jigneshkumar": 0, "Jaimin & Ishani": 0 };
+
+                    prevExpenses.forEach(item => {
+                        const key = (item.paidBy || '').toLowerCase().trim();
+                        const shareUnit = mfUserToShareMap[key] || "Jigneshkumar";
+                        if (item.category === 'shaw') { prevShawTotal += item.amount; if (prevShareUtilitySpent[shareUnit] !== undefined) prevShareUtilitySpent[shareUnit] += item.amount; }
+                        else if (item.category === 'enmax') { prevEnmaxTotal += item.amount; if (prevShareUtilitySpent[shareUnit] !== undefined) prevShareUtilitySpent[shareUnit] += item.amount; }
+                        else if (item.category === 'atco') { prevAtcoTotal += item.amount; if (prevShareUtilitySpent[shareUnit] !== undefined) prevShareUtilitySpent[shareUnit] += item.amount; }
+                        else { prevHouseholdTotal += item.amount; if (prevShareSpent[shareUnit] !== undefined) prevShareSpent[shareUnit] += item.amount; }
+                    });
+
+                    const prevUtilityRatio = 3 / TOTAL_UTILITY_RESIDENTS;
+                    const prevHouseholdCostPerShare = prevHouseholdTotal / TOTAL_MF_HOUSEHOLD_SHARES;
+                    const prevUtilitySharePerResident = (prevShawTotal + prevEnmaxTotal + prevAtcoTotal) / TOTAL_UTILITY_RESIDENTS;
+                    const prevResidentCountMap = { "Jigneshkumar": 1, "Jaimin & Ishani": 2 };
+
+                    mfActiveShares.forEach(shareUnit => {
+                        const paid = (prevShareSpent[shareUnit] || 0) + ((prevShareUtilitySpent[shareUnit] || 0) * prevUtilityRatio);
+                        const totalTarget = (prevHouseholdCostPerShare * mfHouseholdShareWeights[shareUnit]) + (prevUtilitySharePerResident * prevResidentCountMap[shareUnit]);
+                        const netBeforePayment = paid - totalTarget;
+                        if (netBeforePayment < -0.005) {
+                            prevMonthOwedMap[shareUnit] = Math.abs(netBeforePayment);
+                        }
+                    });
+                }
+            }
+
+            const filtered = expenses.filter(e => e.date && e.date.startsWith(selectedMonth));
+            const [year, month] = selectedMonth.split('-');
+            const monthLabel = new Date(year, month - 1).toLocaleString('default', { month: 'long', year: 'numeric' });
+            document.getElementById('mf-report-title').innerText = `Settlement Report — Main Floor (${monthLabel} - Standing)`;
+
+            let householdTotal = 0, shawTotal = 0, enmaxTotal = 0, atcoTotal = 0;
+            const shareHouseholdSpent = { "Jigneshkumar": 0, "Jaimin & Ishani": 0 };
+            const shareUtilitySpent = { "Jigneshkumar": 0, "Jaimin & Ishani": 0 };
+
+            filtered.forEach(item => {
+                const key = (item.paidBy || '').toLowerCase().trim();
+                const shareUnit = mfUserToShareMap[key];
+                if (!shareUnit || !mfActiveShares.includes(shareUnit)) return;
+
+                if (item.category === 'shaw') { shawTotal += item.amount; shareUtilitySpent[shareUnit] += item.amount; }
+                else if (item.category === 'enmax') { enmaxTotal += item.amount; shareUtilitySpent[shareUnit] += item.amount; }
+                else if (item.category === 'atco') { atcoTotal += item.amount; shareUtilitySpent[shareUnit] += item.amount; }
+                else { householdTotal += item.amount; shareHouseholdSpent[shareUnit] += item.amount; }
+            });
+
+            const utilityRatio = 3 / TOTAL_UTILITY_RESIDENTS;
+            const householdCostPerShare = householdTotal / TOTAL_MF_HOUSEHOLD_SHARES;
+            const shawSharePerResident = shawTotal / TOTAL_UTILITY_RESIDENTS;
+            const enmaxSharePerResident = enmaxTotal / TOTAL_UTILITY_RESIDENTS;
+            const atcoSharePerResident = atcoTotal / TOTAL_UTILITY_RESIDENTS;
+            const utilitySharePerResident = shawSharePerResident + enmaxSharePerResident + atcoSharePerResident;
+            const residentCountMap = { "Jigneshkumar": 1, "Jaimin & Ishani": 2 };
+            const mainFloorUtilityTotal = utilitySharePerResident * 3;
+
+            document.getElementById('mf-household-total').innerText = householdTotal.toFixed(2);
+            document.getElementById('mf-household-share-unit').innerText = householdCostPerShare.toFixed(2);
+            document.getElementById('mf-shaw-total').innerText = shawTotal.toFixed(2);
+            document.getElementById('mf-shaw-share').innerText = shawSharePerResident.toFixed(2);
+            document.getElementById('mf-enmax-total').innerText = enmaxTotal.toFixed(2);
+            document.getElementById('mf-enmax-share').innerText = enmaxSharePerResident.toFixed(2);
+            document.getElementById('mf-atco-total').innerText = atcoTotal.toFixed(2);
+            document.getElementById('mf-atco-share').innerText = atcoSharePerResident.toFixed(2);
+            document.getElementById('mf-utility-total').innerText = mainFloorUtilityTotal.toFixed(2);
+
+            const spendingBody = document.getElementById('mf-spending-breakdown-list');
+            spendingBody.innerHTML = '';
+            mfActiveShares.forEach(shareUnit => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td><strong>${shareUnit}</strong></td>
+                    <td class="val-household">$${(shareHouseholdSpent[shareUnit] || 0).toFixed(2)}</td>
+                    <td class="val-utility">$${(shareUtilitySpent[shareUnit] || 0).toFixed(2)}</td>
+                `;
+                spendingBody.appendChild(row);
+            });
+
+            let debtors = [], creditors = [];
+            mfActiveShares.forEach(shareUnit => {
+                const paid = (shareHouseholdSpent[shareUnit] || 0) + ((shareUtilitySpent[shareUnit] || 0) * utilityRatio);
+                const target = (householdCostPerShare * mfHouseholdShareWeights[shareUnit]) + (utilitySharePerResident * residentCountMap[shareUnit]);
+                const net = paid - target;
+                if (net > 0.005) creditors.push({ person: shareUnit, amount: net });
+                else if (net < -0.005) debtors.push({ person: shareUnit, amount: Math.abs(net) });
+            });
+
+            const transfersList = document.getElementById('mf-transfers-list');
+            transfersList.innerHTML = '';
+            let transferSteps = [];
+            if (debtors.length > 0 && creditors.length > 0) {
+                let tempDebtors = JSON.parse(JSON.stringify(debtors));
+                let tempCreditors = JSON.parse(JSON.stringify(creditors));
+                while (tempDebtors.length > 0 && tempCreditors.length > 0) {
+                    let d = tempDebtors[0], c = tempCreditors[0];
+                    let amt = Math.min(d.amount, c.amount);
+                    transferSteps.push(`<strong>${d.person}</strong> pays <strong>${c.person}</strong>: <span style="color:#27ae60; font-weight:bold;">$${amt.toFixed(2)}</span>`);
+                    d.amount -= amt;
+                    c.amount -= amt;
+                    if (d.amount < 0.01) tempDebtors.shift();
+                    if (c.amount < 0.01) tempCreditors.shift();
+                }
+            }
+            transfersList.innerHTML = transferSteps.length === 0
+                ? '<li>All direct transfers are fully settled for this month! ✓</li>'
+                : transferSteps.map(s => `<li>${s}</li>`).join('');
+
+            const adminFlag = isCurrentUnitAdmin();
+            const settlementBody = document.getElementById('mf-settlement-list');
+            settlementBody.innerHTML = '';
+
+            mfActiveShares.forEach(shareUnit => {
+                const displayTotalPaid = (shareHouseholdSpent[shareUnit] || 0) + ((shareUtilitySpent[shareUnit] || 0) * utilityRatio);
+                const currentMonthTarget = (householdCostPerShare * mfHouseholdShareWeights[shareUnit]) + (utilitySharePerResident * residentCountMap[shareUnit]);
+                const net = displayTotalPaid - currentMonthTarget;
+
+                let netBalanceHtml = '';
+                let paymentStatusHtml = '';
+
+                if (net >= -0.005 && net <= 0.005) {
+                    netBalanceHtml = `<span class="val-net-positive">$0.00</span>`;
+                    paymentStatusHtml = adminFlag
+                        ? `<button class="btn-action btn-paid" onclick="promptForCurrentMonthPayment('${selectedMonth}', '${shareUnit}', 0)">Paid & Settled ✓</button>`
+                        : `<span class="gets-back">Paid & Settled ✓</span>`;
+                } else if (net > 0.005) {
+                    netBalanceHtml = `<span class="val-net-positive">$${net.toFixed(2)}</span>`;
+                    paymentStatusHtml = `Gets Back: $${net.toFixed(2)}`;
+                } else {
+                    const totalOwed = Math.abs(net);
+                    const currentPaidVal = monthlyPayments.currentMonthPaid?.[selectedMonth]?.[shareUnit] || 0;
+                    const remainingOwed = Math.max(0, totalOwed - currentPaidVal);
+
+                    if (remainingOwed <= 0.005) {
+                        netBalanceHtml = `<span class="val-net-positive">$0.00</span>`;
+                        paymentStatusHtml = adminFlag
+                            ? `<button class="btn-action btn-paid" onclick="promptForCurrentMonthPayment('${selectedMonth}', '${shareUnit}', ${totalOwed})">Paid & Settled ✓</button>`
+                            : `<span class="gets-back">Paid & Settled ✓</span>`;
+                    } else {
+                        netBalanceHtml = `<span class="val-net-negative">-$${remainingOwed.toFixed(2)}</span>`;
+                        paymentStatusHtml = adminFlag
+                            ? `<button class="btn-action btn-unpaid" onclick="promptForCurrentMonthPayment('${selectedMonth}', '${shareUnit}', ${totalOwed})">Enter Amount</button>`
+                            : `<span class="pay-amt">Action Required</span>`;
+                    }
+                }
+
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td><strong>${shareUnit}</strong></td>
+                    <td class="val-paid">$${displayTotalPaid.toFixed(2)}</td>
+                    <td class="val-target">$${currentMonthTarget.toFixed(2)}</td>
+                    <td>${netBalanceHtml}</td>
+                    <td>${paymentStatusHtml}</td>
+                `;
+                settlementBody.appendChild(row);
+            });
+
+            const prevBalancesBody = document.getElementById('mf-prev-month-balances-list');
+            prevBalancesBody.innerHTML = '';
+            const [pYear, pMonthNum] = prevMonth.split('-');
+            const pMonthName = new Date(pYear, pMonthNum - 1).toLocaleString('default', { month: 'long', year: 'numeric' });
+            document.getElementById('mf-prev-month-section-title').innerText = `4. Previous Month Unpaid Balances (${pMonthName})`;
+
+            let hasPrevBalances = false;
+            mfActiveShares.forEach(shareUnit => {
+                const prevOwedAmt = prevMonthOwedMap[shareUnit] || 0;
+                if (prevOwedAmt > 0.005) hasPrevBalances = true;
+
+                const prevPaidVal = (monthlyPayments.prevMonthPaid?.[selectedMonth]?.[shareUnit]) || (monthlyPayments.currentMonthPaid?.[prevMonth]?.[shareUnit]) || 0;
+                const customPaidAmount = (prevPaidVal === true || prevPaidVal >= prevOwedAmt - 0.005) ? prevOwedAmt : (typeof prevPaidVal === 'number' && prevPaidVal > 0 ? prevPaidVal : 0);
+                const remainingPastDue = Math.max(0, prevOwedAmt - customPaidAmount);
+
+                let actionHtml = '';
+                let prevOwedDisplay = '';
+
+                if (prevOwedAmt <= 0.005) {
+                    prevOwedDisplay = '<span class="gets-back">$0.00 (Settled)</span>';
+                    actionHtml = adminFlag ? `<span class="gets-back">Paid ✓</span>` : `Settled ✓`;
+                } else if (remainingPastDue <= 0.005) {
+                    prevOwedDisplay = '<span class="gets-back">$0.00 (Settled)</span>';
+                    actionHtml = adminFlag
+                        ? `<button class="btn-action btn-paid" onclick="promptForPrevMonthPayment('${selectedMonth}', '${shareUnit}', ${prevOwedAmt})">Payment Settled: $${customPaidAmount.toFixed(2)}</button>`
+                        : `Paid ✓`;
+                } else {
+                    prevOwedDisplay = `<span class="pay-amt">-$${remainingPastDue.toFixed(2)} (Unpaid)</span>`;
+                    actionHtml = adminFlag
+                        ? `<button class="btn-action ${customPaidAmount > 0 ? 'btn-paid' : 'btn-unpaid'}" onclick="promptForPrevMonthPayment('${selectedMonth}', '${shareUnit}', ${prevOwedAmt})">${customPaidAmount > 0 ? `Settled: $${customPaidAmount.toFixed(2)} (Unpaid)` : 'Enter Payment'}</button>`
+                        : `Outstanding`;
+                }
+
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td><strong>${shareUnit}</strong></td>
+                    <td>${prevOwedDisplay}</td>
+                    <td>${actionHtml}</td>
+                `;
+                prevBalancesBody.appendChild(row);
+            });
+
+            if (!hasPrevBalances) {
+                prevBalancesBody.innerHTML = `<tr><td colspan="3">No unpaid balances carried over from ${pMonthName}. ✓</td></tr>`;
+            }
+        }
+
+        // ==================== CSV & PDF EXPORTS ====================
+        function exportToCSV() {
+            const selectedMonth = document.getElementById('view-month-select').value;
+            const monthExpenses = unitData[activeUnit].expenses.filter(e => e.date && e.date.startsWith(selectedMonth));
+            if (monthExpenses.length === 0) {
+                alert('No expenses recorded for this month to export.');
+                return;
+            }
+
+            let csvContent = "Date,Paid By,Category,Description,Amount\n";
+            monthExpenses.forEach(e => {
+                const formattedPaidBy = e.paidBy ? e.paidBy.charAt(0).toUpperCase() + e.paidBy.slice(1) : '';
+                const escapedDesc = e.description ? `"${e.description.replace(/"/g, '""')}"` : '""';
+                csvContent += `"${e.date}","${formattedPaidBy}","${e.category}",${escapedDesc},${e.amount}\n`;
+            });
+
+            const prefix = activeUnit === 'basement' ? 'Basement_Expenses' : 'MainFloor_Expenses';
+            const blob = new Blob(["\uFEFF" + csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const linkNode = document.createElement("a");
+            linkNode.setAttribute("href", url);
+            linkNode.setAttribute("download", `${prefix}_${selectedMonth}.csv`);
+            document.body.appendChild(linkNode);
+            linkNode.click();
+            document.body.removeChild(linkNode);
+            setTimeout(() => URL.revokeObjectURL(url), 100);
+        }
+
+        async function exportToPDF() {
+            const selectedMonth = document.getElementById('view-month-select').value;
+            if (activeUnit === 'basement') {
+                await exportBasementPDF(selectedMonth);
+            } else {
+                await exportMainFloorPDF(selectedMonth);
+            }
+        }
+
+        async function exportBasementPDF(selectedMonth) {
+            try {
+                calculateBasementSettlement(selectedMonth);
                 const { jsPDF } = window.jspdf;
                 const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
 
@@ -1059,26 +1752,24 @@
                 const [sYear, sMonth] = selectedMonth.split('-');
                 const monthName = new Date(sYear, sMonth - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 
-                doc.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+                doc.setFillColor(...primaryColor);
                 doc.rect(0, 0, 210, 25, 'F');
                 doc.setTextColor(255, 255, 255);
                 doc.setFont("helvetica", "bold");
                 doc.setFontSize(15);
-                doc.text("HOUSEHOLD EXPENSE SETTLEMENT REPORT", 14, 16);
+                doc.text("BASEMENT HOUSEHOLD EXPENSE SETTLEMENT REPORT", 14, 16);
 
                 let currentY = 35;
-                doc.setTextColor(darkNeutral[0], darkNeutral[1], darkNeutral[2]);
-                doc.setFont("helvetica", "bold");
+                doc.setTextColor(...darkNeutral);
                 doc.setFontSize(12);
                 doc.text(`Billing Period: ${monthName}`, 14, currentY);
-
                 doc.setFont("helvetica", "normal");
                 doc.setFontSize(9);
                 doc.text(`Generated on: ${new Date().toLocaleDateString()}`, 196, currentY, { align: 'right' });
 
                 currentY += 6;
                 doc.setLineWidth(0.4);
-                doc.setDrawColor(secondaryColor[0], secondaryColor[1], secondaryColor[2]);
+                doc.setDrawColor(...secondaryColor);
                 doc.line(14, currentY, 196, currentY);
                 currentY += 8;
 
@@ -1088,35 +1779,30 @@
 
                 doc.setFont("helvetica", "bold");
                 doc.setFontSize(9);
-                doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
-                
-                let col1LabelX = 18;
-                let col1ValX = 78;
-                let col2LabelX = 115;
-                let col2ValX = 168;
+                doc.setTextColor(...primaryColor);
+
                 let lineY = currentY + 7;
-
                 const currentDivisor = (selectedMonth >= "2026-10") ? 5 : 4;
-                doc.text(`Total Gen. Household (${currentDivisor}-Way):`, col1LabelX, lineY);
-                doc.text(`$${document.getElementById('household-total').innerText} ($${document.getElementById('household-share').innerText}/sh)`, col1ValX - 10, lineY);
-                doc.text(`Combined Utility Total:`, col2LabelX, lineY);
-                doc.text(`$${document.getElementById('utility-total').innerText}`, col2ValX, lineY);
+                doc.text(`Total Gen. Household (${currentDivisor}-Way):`, 18, lineY);
+                doc.text(`$${document.getElementById('bsmt-household-total').innerText} ($${document.getElementById('bsmt-household-share').innerText}/sh)`, 68, lineY);
+                doc.text(`Combined Utility Total:`, 115, lineY);
+                doc.text(`$${document.getElementById('bsmt-utility-total').innerText}`, 168, lineY);
 
                 lineY += 7;
-                doc.text(`Shaw Internet Total (8-Way):`, col1LabelX, lineY);
-                doc.text(`$${document.getElementById('shaw-total').innerText} ($${document.getElementById('shaw-share').innerText}/sh)`, col1ValX - 10, lineY);
-                doc.text(`Basement Contribution (5/8):`, col2LabelX, lineY);
+                doc.text(`Shaw Internet Total (8-Way):`, 18, lineY);
+                doc.text(`$${document.getElementById('bsmt-shaw-total').innerText} ($${document.getElementById('bsmt-shaw-share').innerText}/sh)`, 68, lineY);
+                doc.text(`Basement Contribution (5/8):`, 115, lineY);
                 doc.setTextColor(39, 174, 96);
-                doc.text(`$${document.getElementById('basement-total').innerText}`, col2ValX, lineY);
-                doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+                doc.text(`$${document.getElementById('bsmt-basement-total').innerText}`, 168, lineY);
+                doc.setTextColor(...primaryColor);
 
                 lineY += 7;
-                doc.text(`Enmax Electricity Total (8-Way):`, col1LabelX, lineY);
-                doc.text(`$${document.getElementById('enmax-total').innerText} ($${document.getElementById('enmax-share').innerText}/sh)`, col1ValX - 10, lineY);
+                doc.text(`Enmax Electricity Total (8-Way):`, 18, lineY);
+                doc.text(`$${document.getElementById('bsmt-enmax-total').innerText} ($${document.getElementById('bsmt-enmax-share').innerText}/sh)`, 68, lineY);
 
                 lineY += 7;
-                doc.text(`Atco Gas Total (8-Way):`, col1LabelX, lineY);
-                doc.text(`$${document.getElementById('atco-total').innerText} ($${document.getElementById('atco-share').innerText}/sh)`, col1ValX - 10, lineY);
+                doc.text(`Atco Gas Total (8-Way):`, 18, lineY);
+                doc.text(`$${document.getElementById('bsmt-atco-total').innerText} ($${document.getElementById('bsmt-atco-share').innerText}/sh)`, 68, lineY);
 
                 currentY += 50;
 
@@ -1126,7 +1812,7 @@
                     let data = [];
                     tbody.querySelectorAll('tr').forEach(row => {
                         let rowData = [];
-                        row.querySelectorAll('td').forEach((col, idx) => {
+                        row.querySelectorAll('td').forEach(col => {
                             let text = col.innerText.trim().replace(/\s+/g, ' ');
                             if (text.includes('Paid & Settled')) text = 'Paid & Settled';
                             rowData.push(text);
@@ -1138,14 +1824,13 @@
 
                 doc.setFont("helvetica", "bold");
                 doc.setFontSize(11);
-                doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
                 doc.text("1. Rent & Utility Breakdown (Payable to Jaimin)", 14, currentY);
                 currentY += 4;
 
                 doc.autoTable({
                     startY: currentY,
                     head: [['Person / Unit', 'Utility Shares', 'Rent Share', 'Total Payable', 'Status']],
-                    body: getTableData('spending-breakdown-list'),
+                    body: getTableData('bsmt-spending-breakdown-list'),
                     theme: 'striped',
                     headStyles: { fillColor: primaryColor, textColor: [255, 255, 255], fontStyle: 'bold' },
                     bodyStyles: { textColor: darkNeutral, fontSize: 9 },
@@ -1154,8 +1839,8 @@
                 });
                 currentY = doc.lastAutoTable.finalY + 10;
 
-                const transfersListEl = document.getElementById('transfers-list');
-                if (transfersListEl) {
+                const transfersListEl = document.getElementById('bsmt-transfers-list');
+                if (transfersListEl && !isJaimin) {
                     doc.setFont("helvetica", "bold");
                     doc.setFontSize(11);
                     doc.text("2. Internal Household Transfers (Groceries & Shared)", 14, currentY);
@@ -1167,84 +1852,145 @@
                         currentY += 5;
                     });
                     currentY += 8;
+
+                    if (currentY > 230) { doc.addPage(); currentY = 20; }
+                    doc.setFont("helvetica", "bold");
+                    doc.setFontSize(11);
+                    doc.text("3. Individual Balances & Settlement Summary", 14, currentY);
+                    currentY += 4;
+
+                    doc.autoTable({
+                        startY: currentY,
+                        head: [['Person / Unit', 'Total Paid', 'Target Share', 'Net Balance', 'Status']],
+                        body: getTableData('bsmt-settlement-list'),
+                        theme: 'striped',
+                        headStyles: { fillColor: primaryColor, textColor: [255, 255, 255], fontStyle: 'bold' },
+                        bodyStyles: { textColor: darkNeutral, fontSize: 9 },
+                        alternateRowStyles: { fillColor: lightNeutral },
+                        margin: { left: 14, right: 14 }
+                    });
+                    currentY = doc.lastAutoTable.finalY + 10;
+
+                    if (currentY > 230) { doc.addPage(); currentY = 20; }
+                    doc.setFont("helvetica", "bold");
+                    doc.setFontSize(11);
+                    doc.text("4. Previous Month Unpaid Balances", 14, currentY);
+                    currentY += 4;
+
+                    doc.autoTable({
+                        startY: currentY,
+                        head: [['Person / Unit', 'Previous Month Due', 'Payment Status']],
+                        body: getTableData('bsmt-prev-balance-list'),
+                        theme: 'striped',
+                        headStyles: { fillColor: primaryColor, textColor: [255, 255, 255], fontStyle: 'bold' },
+                        bodyStyles: { textColor: darkNeutral, fontSize: 9 },
+                        alternateRowStyles: { fillColor: lightNeutral },
+                        margin: { left: 14, right: 14 }
+                    });
                 }
 
-                if (currentY > 230) { doc.addPage(); currentY = 20; }
-                doc.setFont("helvetica", "bold");
-                doc.setFontSize(11);
-                doc.text("3. Individual Balances & Settlement Summary", 14, currentY);
-                currentY += 4;
-
-                doc.autoTable({
-                    startY: currentY,
-                    head: [['Person / Unit', 'Total Paid', 'Target Share', 'Net Balance', 'Status']],
-                    body: getTableData('settlement-list'),
-                    theme: 'striped',
-                    headStyles: { fillColor: primaryColor, textColor: [255, 255, 255], fontStyle: 'bold' },
-                    bodyStyles: { textColor: darkNeutral, fontSize: 9 },
-                    alternateRowStyles: { fillColor: lightNeutral },
-                    margin: { left: 14, right: 14 }
-                });
-                currentY = doc.lastAutoTable.finalY + 10;
-
-                if (currentY > 230) { doc.addPage(); currentY = 20; }
-                doc.setFont("helvetica", "bold");
-                doc.setFontSize(11);
-                doc.text("4. Previous Month Unpaid Balances", 14, currentY);
-                currentY += 4;
-
-                doc.autoTable({
-                    startY: currentY,
-                    head: [['Person / Unit', 'Previous Month Due', 'Payment Status']],
-                    body: getTableData('prev-balance-list'),
-                    theme: 'striped',
-                    headStyles: { fillColor: primaryColor, textColor: [255, 255, 255], fontStyle: 'bold' },
-                    bodyStyles: { textColor: darkNeutral, fontSize: 9 },
-                    alternateRowStyles: { fillColor: lightNeutral },
-                    margin: { left: 14, right: 14 }
-                });
-
-                doc.save(`Household_Expense_Report_${selectedMonth}.pdf`);
+                doc.save(`Basement_Expense_Report_${selectedMonth}.pdf`);
             } catch (err) {
                 console.error("PDF Generation Error:", err);
                 alert("Failed to generate PDF report.");
             }
         }
 
-        function exportToCSV() {
-            const selectedMonth = document.getElementById('view-month-select').value;
-            const monthExpenses = expenses.filter(e => e.date && e.date.startsWith(selectedMonth));
-            if (monthExpenses.length === 0) {
-                alert('No expenses recorded for this month to export.');
-                return;
-            }
+        async function exportMainFloorPDF(selectedMonth) {
+            const { jsPDF } = window.jspdf;
+            if (!jsPDF) return;
 
-            let csvContent = "Date,Paid By,Category,Description,Amount\n";
-            monthExpenses.forEach(e => {
-                const escapedDesc = e.description ? `"${e.description.replace(/"/g, '""')}"` : '""';
-                csvContent += `"${e.date}","${e.paidBy}","${e.category}",${escapedDesc},${e.amount}\n`;
+            const doc = new jsPDF();
+            const [year, month] = selectedMonth.split('-');
+            const monthLabel = new Date(year, month - 1).toLocaleString('default', { month: 'long', year: 'numeric' });
+
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(15);
+            doc.text("253 Herron Mews Main Floor Household Expense Tracker", 14, 18);
+            doc.setFontSize(12);
+            doc.setTextColor(100);
+            doc.text(`Settlement Report: ${monthLabel}`, 14, 26);
+
+            let householdTotal = 0, shawTotal = 0, enmaxTotal = 0, atcoTotal = 0;
+            const shareHouseholdSpent = { "Jigneshkumar": 0, "Jaimin & Ishani": 0 };
+            const shareUtilitySpent = { "Jigneshkumar": 0, "Jaimin & Ishani": 0 };
+
+            const filtered = unitData.mainfloor.expenses.filter(e => e.date && e.date.startsWith(selectedMonth));
+            filtered.forEach(item => {
+                const key = (item.paidBy || '').toLowerCase().trim();
+                const shareUnit = mfUserToShareMap[key];
+                if (!shareUnit || !mfActiveShares.includes(shareUnit)) return;
+
+                if (item.category === 'shaw') { shawTotal += item.amount; shareUtilitySpent[shareUnit] += item.amount; }
+                else if (item.category === 'enmax') { enmaxTotal += item.amount; shareUtilitySpent[shareUnit] += item.amount; }
+                else if (item.category === 'atco') { atcoTotal += item.amount; shareUtilitySpent[shareUnit] += item.amount; }
+                else { householdTotal += item.amount; shareHouseholdSpent[shareUnit] += item.amount; }
             });
 
-            const blob = new Blob(["\uFEFF" + csvContent], { type: 'text/csv;charset=utf-8;' });
-            const url = URL.createObjectURL(blob);
-            const linkNode = document.createElement("a");
-            linkNode.setAttribute("href", url);
-            linkNode.setAttribute("download", `Expenses_${selectedMonth}.csv`);
-            document.body.appendChild(linkNode);
-            linkNode.click();
-            document.body.removeChild(linkNode);
+            const utilityRatio = 3 / TOTAL_UTILITY_RESIDENTS;
+            const householdCostPerShare = householdTotal / TOTAL_MF_HOUSEHOLD_SHARES;
+            const utilitySharePerResident = (shawTotal + enmaxTotal + atcoTotal) / TOTAL_UTILITY_RESIDENTS;
+            const mainFloorUtilityTotal = utilitySharePerResident * 3;
+
+            let startY = 34;
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(10);
+            doc.setTextColor(50);
+            doc.text(`Total Household Split: $${householdTotal.toFixed(2)} ($${householdCostPerShare.toFixed(2)} / person)`, 14, startY);
+            doc.text(`Shaw Internet: $${shawTotal.toFixed(2)} | Enmax: $${enmaxTotal.toFixed(2)} | Atco: $${atcoTotal.toFixed(2)}`, 14, startY + 6);
+            doc.text(`Main Floor Utility Share (3/8th Total): $${mainFloorUtilityTotal.toFixed(2)}`, 14, startY + 12);
+
+            startY += 20;
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(11);
+            doc.text("1. Spending Breakdown by Person", 14, startY);
+
+            doc.autoTable({
+                startY: startY + 4,
+                head: [['Person', 'Household Split Spent', 'Utility Spent']],
+                body: mfActiveShares.map(s => [s, `$${(shareHouseholdSpent[s] || 0).toFixed(2)}`, `$${(shareUtilitySpent[s] || 0).toFixed(2)}`]),
+                theme: 'grid',
+                headStyles: { fillColor: [44, 62, 80] }
+            });
+
+            let finalY = doc.lastAutoTable.finalY + 10;
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(11);
+            doc.text("2. Individual Balances & Settlement Summary", 14, finalY);
+
+            const residentCountMap = { "Jigneshkumar": 1, "Jaimin & Ishani": 2 };
+            doc.autoTable({
+                startY: finalY + 4,
+                head: [['Person', 'Total Paid', 'Target Share', 'Net Balance', 'Status']],
+                body: mfActiveShares.map(s => {
+                    const totalPaid = (shareHouseholdSpent[s] || 0) + ((shareUtilitySpent[s] || 0) * utilityRatio);
+                    const currentTarget = (householdCostPerShare * mfHouseholdShareWeights[s]) + (utilitySharePerResident * residentCountMap[s]);
+                    const net = totalPaid - currentTarget;
+                    let statusText = "Settled";
+                    if (net > 0.005) statusText = `Gets Back: $${net.toFixed(2)}`;
+                    else if (net < -0.005) statusText = `Owes: $${Math.abs(net).toFixed(2)}`;
+                    return [s, `$${totalPaid.toFixed(2)}`, `$${currentTarget.toFixed(2)}`, `$${net.toFixed(2)}`, statusText];
+                }),
+                theme: 'grid',
+                headStyles: { fillColor: [41, 128, 185] }
+            });
+
+            doc.save(`MainFloor_Settlement_Report_${selectedMonth}.pdf`);
         }
 
-        // Expose functions globally for inline HTML event handlers inside ES module
-        window.editExpense = editExpense;
-        window.deleteExpense = deleteExpense;
-        window.promptHouseholdPayment = promptHouseholdPayment;
-        window.promptPrevBalancePayment = promptPrevBalancePayment;
-        window.promptLandlordPayment = promptLandlordPayment;
+        // Global exports for inline HTML handlers
+        window.switchUnit = switchUnit;
         window.onMonthChange = onMonthChange;
         window.calculateAndShowReport = calculateAndShowReport;
-        window.exportToPDF = exportToPDF;
         window.exportToCSV = exportToCSV;
+        window.exportToPDF = exportToPDF;
+        window.editExpense = editExpense;
+        window.deleteExpense = deleteExpense;
+        window.promptLandlordPayment = promptLandlordPayment;
+        window.promptHouseholdPayment = promptHouseholdPayment;
+        window.promptPrevBalancePayment = promptPrevBalancePayment;
+        window.promptForPrevMonthPayment = promptForPrevMonthPayment;
+        window.promptForCurrentMonthPayment = promptForCurrentMonthPayment;
 
         initApp();
     </script>
