@@ -562,7 +562,6 @@
                     document.getElementById('role-badge').innerHTML = '<span class="user-badge">PERSONAL ACCOUNT</span>';
                 }
 
-                // Category dropdown for Basement
                 if (adminFlag) {
                     categorySelect.innerHTML = `
                         <option value="household" selected>General Household (Split)</option>
@@ -592,7 +591,6 @@
                     ? '<span class="admin-badge">ADMIN MODE (MAIN FLOOR)</span>'
                     : '<span class="user-badge">PERSONAL ACCOUNT</span>';
 
-                // Category dropdown for Main Floor
                 if (adminFlag) {
                     categorySelect.innerHTML = `
                         <option value="household" selected>Household Expense (3-way split)</option>
@@ -931,7 +929,6 @@
                     { key: "Biju", mult: 1, rent: rentDistribution["Biju"] || 0 }
                 ];
 
-                // Carry over unpaid balances month-by-month across all prior months
                 const carryoverByUnit = {
                     "Biren & Manali": 0,
                     "Akshay & Kunjal": 0,
@@ -992,107 +989,140 @@
                 return;
             }
 
-            let userUnitKey = (currentUser === 'Biren' || currentUser === 'Manali') ? 'Biren' : ((currentUser === 'Akshay' || currentUser === 'Kunjalbhabhi') ? 'Akshay & Kunjalbhabhi' : currentUser);
-            let landlordKey = (currentUser === 'Biren' || currentUser === 'Manali') ? 'Biren & Manali' : ((currentUser === 'Akshay' || currentUser === 'Kunjalbhabhi') ? 'Akshay & Kunjal' : currentUser);
-
-            let previousMonth = getPreviousMonthString(currentActiveMonth);
+            let userUnitKey = (currentUser === 'Biren' || currentUser === 'Manali')
+                ? 'Biren'
+                : ((currentUser === 'Akshay' || currentUser === 'Kunjalbhabhi') ? 'Akshay & Kunjalbhabhi' : currentUser);
+            let landlordKey = (currentUser === 'Biren' || currentUser === 'Manali')
+                ? 'Biren & Manali'
+                : ((currentUser === 'Akshay' || currentUser === 'Kunjalbhabhi') ? 'Akshay & Kunjal' : currentUser);
 
             let monthSet = new Set();
             expenses.forEach(e => { if (e.date) monthSet.add(e.date.substring(0, 7)); });
             if (monthlyPayments.landlordPayments) Object.keys(monthlyPayments.landlordPayments).forEach(m => monthSet.add(m));
             if (monthlyPayments.householdPaid) Object.keys(monthlyPayments.householdPaid).forEach(m => monthSet.add(m));
-            monthSet.add(currentActiveMonth);
 
             let totalUnpaidLandlordDebt = 0;
+            let cumulativeHouseholdNet = 0;
+            const householdMonthsWithCarryover = [];
+            const householdCalcSteps = [];
+
+            const unitShareCounts = { "Biren": 2, "Akshay & Kunjalbhabhi": 2, "Biju": 1 };
+
             Array.from(monthSet).sort().forEach(m => {
                 if (m >= currentActiveMonth) return;
-                let mExpenses = expenses.filter(e => e.date && e.date.startsWith(m));
-                if (mExpenses.length === 0 && (!monthlyPayments.landlordPayments?.[m]?.[landlordKey])) return;
+
+                const mExpenses = expenses.filter(e => e.date && e.date.startsWith(m));
 
                 let shaw = 0, enmax = 0, atco = 0;
+                let householdTotal = 0;
+                const unitHouseholdSpent = { "Biren": 0, "Akshay & Kunjalbhabhi": 0, "Biju": 0 };
+
                 mExpenses.forEach(item => {
                     if (item.category === 'shaw') shaw += item.amount;
                     else if (item.category === 'enmax') enmax += item.amount;
                     else if (item.category === 'atco') atco += item.amount;
+                    else {
+                        householdTotal += item.amount;
+                        if (item.paidBy === "Biren" || item.paidBy === "Manali") unitHouseholdSpent["Biren"] += item.amount;
+                        else if (item.paidBy === "Biju") unitHouseholdSpent["Biju"] += item.amount;
+                        else if (item.paidBy === "Akshay" || item.paidBy === "Kunjalbhabhi") unitHouseholdSpent["Akshay & Kunjalbhabhi"] += item.amount;
+                    }
                 });
 
-                let utilitySharePerPerson = (shaw + enmax + atco) / TOTAL_UTILITY_RESIDENTS;
-                let totalDueJaimin = (utilitySharePerPerson * (landlordKey === 'Biju' ? 1 : 2)) + (rentDistribution[landlordKey] || 0);
+                const hasLandlordRecord = Boolean(monthlyPayments.landlordPayments?.[m]?.[landlordKey]);
+                if (mExpenses.length > 0 || hasLandlordRecord) {
+                    const utilitySharePerPerson = (shaw + enmax + atco) / TOTAL_UTILITY_RESIDENTS;
+                    const totalDueJaimin = (utilitySharePerPerson * (landlordKey === 'Biju' ? 1 : 2)) + (rentDistribution[landlordKey] || 0);
+                    const recordVal = monthlyPayments.landlordPayments?.[m]?.[landlordKey];
+                    const paidAmount = (recordVal === true || (typeof recordVal === 'number' && recordVal >= totalDueJaimin - 0.005))
+                        ? totalDueJaimin
+                        : (typeof recordVal === 'number' ? recordVal : 0);
 
-                let recordVal = monthlyPayments.landlordPayments?.[m]?.[landlordKey];
-                let paidAmount = (recordVal === true || (typeof recordVal === 'number' && recordVal >= totalDueJaimin - 0.005)) ? totalDueJaimin : (typeof recordVal === 'number' ? recordVal : 0);
-
-                if (totalDueJaimin - paidAmount > 0.005) totalUnpaidLandlordDebt += (totalDueJaimin - paidAmount);
-            });
-
-            let prevMonthExpenses = expenses.filter(e => e.date && e.date.startsWith(previousMonth));
-            let householdTotal = 0;
-            let unitHouseholdSpent = { "Biren": 0, "Akshay & Kunjalbhabhi": 0, "Biju": 0 };
-
-            prevMonthExpenses.forEach(item => {
-                if (!['shaw', 'enmax', 'atco'].includes(item.category)) {
-                    householdTotal += item.amount;
-                    if (item.paidBy === "Biren" || item.paidBy === "Manali") unitHouseholdSpent["Biren"] += item.amount;
-                    else if (item.paidBy === "Biju") unitHouseholdSpent["Biju"] += item.amount;
-                    else if (item.paidBy === "Akshay" || item.paidBy === "Kunjalbhabhi") unitHouseholdSpent["Akshay & Kunjalbhabhi"] += item.amount;
+                    if (totalDueJaimin - paidAmount > 0.005) {
+                        totalUnpaidLandlordDebt += (totalDueJaimin - paidAmount);
+                    }
                 }
-            });
 
-            const prevDivisor = (previousMonth >= "2026-10") ? 5 : 4;
-            const householdSharePerShare = householdTotal / prevDivisor;
-            const unitShareCounts = { "Biren": 2, "Akshay & Kunjalbhabhi": 2, "Biju": 1 };
+                if (householdTotal > 0) {
+                    const divisor = (m >= "2026-10") ? 5 : 4;
+                    const sharePerShare = householdTotal / divisor;
 
-            let householdTransfersText = "";
-            const [pYr, pMo] = previousMonth.split('-');
-            const prevMonthName = new Date(pYr, pMo - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+                    let debtors = [], creditors = [];
 
-            if (householdTotal > 0) {
-                let debtors = [], creditors = [];
-                ["Biren", "Akshay & Kunjalbhabhi", "Biju"].forEach(uk => {
-                    const paid = unitHouseholdSpent[uk] || 0;
-                    const targetShare = householdSharePerShare * unitShareCounts[uk];
-                    const net = paid - targetShare;
-                    const recordVal = monthlyPayments.householdPaid?.[previousMonth]?.[uk];
-                    let paidAmount = (recordVal === true) ? Math.abs(net) : (typeof recordVal === 'number' ? recordVal : 0);
+                    ["Biren", "Akshay & Kunjalbhabhi", "Biju"].forEach(uk => {
+                        const paid = unitHouseholdSpent[uk] || 0;
+                        const targetShare = sharePerShare * unitShareCounts[uk];
+                        const net = paid - targetShare;
+                        const recordVal = monthlyPayments.householdPaid?.[m]?.[uk];
+                        const paidAmount = (recordVal === true) ? Math.abs(net) : (typeof recordVal === 'number' ? recordVal : 0);
 
-                    if (net >= 0 && paidAmount < net - 0.005) creditors.push({ person: uk, amount: net - paidAmount });
-                    else if (net < 0 && paidAmount < Math.abs(net) - 0.005) debtors.push({ person: uk, amount: Math.abs(net) - paidAmount });
-                });
+                        let adjustedNet = net;
+                        if (net < 0) adjustedNet = Math.min(0, net + paidAmount);
+                        else if (net > 0) adjustedNet = Math.max(0, net - paidAmount);
 
-                let tempDebtors = JSON.parse(JSON.stringify(debtors));
-                let tempCreditors = JSON.parse(JSON.stringify(creditors));
-                let userTransfers = [];
+                        if (adjustedNet > 0.005) creditors.push({ person: uk, amount: adjustedNet });
+                        else if (adjustedNet < -0.005) debtors.push({ person: uk, amount: Math.abs(adjustedNet) });
+                    });
 
-                while (tempDebtors.length > 0 && tempCreditors.length > 0) {
-                    let debtor = tempDebtors[0], creditor = tempCreditors[0];
-                    let transferAmount = Math.min(debtor.amount, creditor.amount);
+                    let monthUserDelta = 0;
+                    let tempDebtors = JSON.parse(JSON.stringify(debtors));
+                    let tempCreditors = JSON.parse(JSON.stringify(creditors));
 
-                    if (debtor.person === userUnitKey) {
-                        const toName = creditor.person === "Biren" ? "Biren & Manali" : (creditor.person === "Akshay & Kunjalbhabhi" ? "Akshay & Kunjal" : creditor.person);
-                        userTransfers.push(`You pay <strong>${toName}</strong>: <span class="pay-amt">-$${transferAmount.toFixed(2)}</span>`);
-                    } else if (creditor.person === userUnitKey) {
-                        const fromName = debtor.person === "Biren" ? "Biren & Manali" : (debtor.person === "Akshay & Kunjalbhabhi" ? "Akshay & Kunjal" : debtor.person);
-                        userTransfers.push(`<strong>${fromName}</strong> pays you: <span class="gets-back">+$${transferAmount.toFixed(2)}</span>`);
+                    while (tempDebtors.length > 0 && tempCreditors.length > 0) {
+                        const debtor = tempDebtors[0];
+                        const creditor = tempCreditors[0];
+                        const transferAmount = Math.min(debtor.amount, creditor.amount);
+
+                        if (debtor.person === userUnitKey) {
+                            monthUserDelta -= transferAmount;
+                        } else if (creditor.person === userUnitKey) {
+                            monthUserDelta += transferAmount;
+                        }
+
+                        debtor.amount -= transferAmount;
+                        creditor.amount -= transferAmount;
+                        if (debtor.amount < 0.01) tempDebtors.shift();
+                        if (creditor.amount < 0.01) tempCreditors.shift();
                     }
 
-                    debtor.amount -= transferAmount;
-                    creditor.amount -= transferAmount;
-                    if (debtor.amount < 0.01) tempDebtors.shift();
-                    if (creditor.amount < 0.01) tempCreditors.shift();
+                    if (Math.abs(monthUserDelta) > 0.005) {
+                        cumulativeHouseholdNet += monthUserDelta;
+                        const [yStr, mStr] = m.split('-');
+                        const shortLabel = new Date(Number(yStr), Number(mStr) - 1, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+                        householdMonthsWithCarryover.push(shortLabel);
+                        householdCalcSteps.push(`${shortLabel} (${monthUserDelta >= 0 ? `+$${monthUserDelta.toFixed(2)}` : `-$${Math.abs(monthUserDelta).toFixed(2)}`})`);
+                    }
                 }
+            });
 
-                householdTransfersText = userTransfers.length > 0
-                    ? `<p>🛒 <strong>Household Standing (${prevMonthName}, ${prevDivisor}-Way Split):</strong> ${userTransfers.join(' | ')}</p>`
-                    : `<p>🛒 <strong>Household Standing (${prevMonthName}, ${prevDivisor}-Way Split):</strong> <span class="gets-back">All settled up for previous month ✓</span></p>`;
+            const priorMonthsSorted = Array.from(monthSet).filter(m => m < currentActiveMonth).sort();
+            const latestPriorMonth = priorMonthsSorted.length > 0
+                ? priorMonthsSorted[priorMonthsSorted.length - 1]
+                : getPreviousMonthString(currentActiveMonth);
+            const [pYr, pMo] = latestPriorMonth.split('-');
+            const latestPriorLabel = new Date(Number(pYr), Number(pMo) - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+            const periodLabel = householdMonthsWithCarryover.length > 1
+                ? householdMonthsWithCarryover.join(', ')
+                : latestPriorLabel;
+
+            const calcLine = householdCalcSteps.length > 0
+                ? `<p style="font-size: 0.85rem; color: #475569; margin-top: 2px;"><strong>Calculation:</strong> ${householdCalcSteps.join(' ')} = <strong>${cumulativeHouseholdNet < 0 ? `-$${Math.abs(cumulativeHouseholdNet).toFixed(2)}` : `+$${cumulativeHouseholdNet.toFixed(2)}`}</strong></p>`
+                : '';
+
+            let householdTransfersText = "";
+            if (Math.abs(cumulativeHouseholdNet) <= 0.005) {
+                householdTransfersText = `<p>🛒 <strong>Household Standing (${latestPriorLabel}):</strong> <span class="gets-back">All settled up for prior months ✓</span></p>`;
+            } else if (cumulativeHouseholdNet < 0) {
+                householdTransfersText = `<p>🛒 <strong>Household Standing (${periodLabel}):</strong> You owe for shared household: <span class="pay-amt">-$${Math.abs(cumulativeHouseholdNet).toFixed(2)}</span></p>${calcLine}`;
             } else {
-                householdTransfersText = `<p>🛒 <strong>Household Standing (${prevMonthName}):</strong> No household expenses logged for previous month.</p>`;
+                householdTransfersText = `<p>🛒 <strong>Household Standing (${periodLabel}):</strong> Others owe you for shared household: <span class="gets-back">+$${cumulativeHouseholdNet.toFixed(2)}</span></p>${calcLine}`;
             }
 
-            let html = totalUnpaidLandlordDebt > 0.005
+            const landlordHtml = totalUnpaidLandlordDebt > 0.005
                 ? `<p>⚠️ <strong>Past Rent & Utilities Pay Required to Jaimin:</strong> <span class="pay-amt">-$${totalUnpaidLandlordDebt.toFixed(2)}</span></p>`
                 : `<p>✅ <strong>Rent & Utilities:</strong> <span class="gets-back">All past dues settled up ✓</span></p>`;
-            html += householdTransfersText;
-            container.innerHTML = html;
+
+            container.innerHTML = landlordHtml + householdTransfersText;
         }
 
         function getMainFloorMonthNetForShare(targetMonthYM, shareUnit) {
@@ -1143,6 +1173,7 @@
             // (positive = Jaimin & Ishani owe Jigneshkumar; negative = Jigneshkumar owes Jaimin & Ishani)
             let cumulativeJigneshNet = 0;
             const monthsWithCarryover = [];
+            const calcSteps = [];
 
             recordedMonths.forEach(ym => {
                 const jigneshNet = getMainFloorMonthNetForShare(ym, "Jigneshkumar");
@@ -1176,14 +1207,16 @@
                 const remainingOwed = Math.max(0, rawOwed - paidRecorded);
 
                 if (remainingOwed > 0.005) {
+                    const shortLabel = new Date(y, mNum - 1, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+                    monthsWithCarryover.push(shortLabel);
+
                     if (debtorShare === "Jigneshkumar") {
-                        cumulativeJigneshNet -= remainingOwed;
-                    } else {
                         cumulativeJigneshNet += remainingOwed;
+                        calcSteps.push(`${shortLabel} (+$${remainingOwed.toFixed(2)} Jignesh owes)`);
+                    } else {
+                        cumulativeJigneshNet -= remainingOwed;
+                        calcSteps.push(`${shortLabel} (-$${remainingOwed.toFixed(2)} Jaimin & Ishani owe)`);
                     }
-                    monthsWithCarryover.push(
-                        new Date(y, mNum - 1, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
-                    );
                 }
             });
 
@@ -1196,21 +1229,28 @@
                 return;
             }
 
-            const debtorShare = cumulativeJigneshNet < 0 ? "Jigneshkumar" : "Jaimin & Ishani";
-            const creditorShare = cumulativeJigneshNet < 0 ? "Jaimin & Ishani" : "Jigneshkumar";
             const totalRemaining = Math.abs(cumulativeJigneshNet);
-
             const periodLabel = monthsWithCarryover.length > 1
                 ? `${monthsWithCarryover.join(', ')}`
                 : latestMonthLabel;
 
+            const calcLine = calcSteps.length > 0
+                ? `<p style="font-size: 0.85rem; color: #475569; margin-top: 4px;"><strong>Calculation:</strong> ${calcSteps.join(' ')} = <strong>${cumulativeJigneshNet < 0 ? `-$${totalRemaining.toFixed(2)}` : `+$${totalRemaining.toFixed(2)}`}</strong></p>`
+                : '';
+
             const userShareUnit = mfUserToShareMap[normalizedKey];
-            if (userShareUnit === debtorShare) {
-                container.innerHTML = `<p>🛒 <strong>Household Standing (${periodLabel}):</strong> You pay <strong>${creditorShare}</strong>: <span class="pay-amt">-$${totalRemaining.toFixed(2)}</span></p>`;
-            } else if (userShareUnit === creditorShare) {
-                container.innerHTML = `<p>🛒 <strong>Household Standing (${periodLabel}):</strong> <strong>${debtorShare}</strong> pays you: <span class="gets-back">+$${totalRemaining.toFixed(2)}</span></p>`;
+            if (cumulativeJigneshNet < 0) {
+                if (userShareUnit === "Jaimin & Ishani") {
+                    container.innerHTML = `<p>🛒 <strong>Household Standing (${periodLabel}):</strong> You pay <strong>Jigneshkumar</strong>: <span class="pay-amt">-$${totalRemaining.toFixed(2)}</span></p>${calcLine}`;
+                } else {
+                    container.innerHTML = `<p>🛒 <strong>Household Standing (${periodLabel}):</strong> <strong>Jaimin & Ishani</strong> pays you: <span class="gets-back">+$${totalRemaining.toFixed(2)}</span></p>${calcLine}`;
+                }
             } else {
-                container.innerHTML = `<p>🛒 <strong>Household Standing (${periodLabel}):</strong> <strong>${debtorShare}</strong> pays <strong>${creditorShare}</strong>: <span class="gets-back">$${totalRemaining.toFixed(2)}</span></p>`;
+                if (userShareUnit === "Jigneshkumar") {
+                    container.innerHTML = `<p>🛒 <strong>Household Standing (${periodLabel}):</strong> You pay <strong>Jaimin & Ishani</strong>: <span class="pay-amt">-$${totalRemaining.toFixed(2)}</span></p>${calcLine}`;
+                } else {
+                    container.innerHTML = `<p>🛒 <strong>Household Standing (${periodLabel}):</strong> <strong>Jigneshkumar</strong> pays you: <span class="gets-back">+$${totalRemaining.toFixed(2)}</span></p>${calcLine}`;
+                }
             }
         }
 
@@ -1405,7 +1445,6 @@
                 spendingBody.appendChild(row);
             });
 
-            // Internal Household Transfers & Settlement
             let debtors = [], creditors = [];
             const unitShareCounts = { "Biren": 2, "Akshay & Kunjalbhabhi": 2, "Biju": 1 };
             const settlementBody = document.getElementById('bsmt-settlement-list');
