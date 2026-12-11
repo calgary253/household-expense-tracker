@@ -934,6 +934,11 @@
                     "Akshay & Kunjal": 0,
                     "Biju": 0
                 };
+                const calcStepsByUnit = {
+                    "Biren & Manali": [],
+                    "Akshay & Kunjal": [],
+                    "Biju": []
+                };
                 const monthsWithCarryover = [];
 
                 Array.from(monthSet).sort().forEach(m => {
@@ -949,6 +954,8 @@
 
                     const hasAnyBill = (shaw + enmax + atco) > 0;
                     const uPerPerson = (shaw + enmax + atco) / TOTAL_UTILITY_RESIDENTS;
+                    const [yStr, mStr] = m.split('-');
+                    const shortLabel = new Date(Number(yStr), Number(mStr) - 1, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
 
                     let monthHadUnpaid = false;
                     bsmtUnits.forEach(u => {
@@ -964,19 +971,25 @@
 
                         if (unpaid > 0.005) {
                             carryoverByUnit[u.key] += unpaid;
+                            calcStepsByUnit[u.key].push(`${shortLabel} (+$${unpaid.toFixed(2)})`);
                             monthHadUnpaid = true;
                         }
                     });
 
                     if (monthHadUnpaid) {
-                        const [yStr, mStr] = m.split('-');
-                        monthsWithCarryover.push(new Date(Number(yStr), Number(mStr) - 1, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }));
+                        monthsWithCarryover.push(shortLabel);
                     }
                 });
 
                 const itemsHtml = bsmtUnits
                     .filter(u => carryoverByUnit[u.key] > 0.005)
-                    .map(u => `<p>🏠 <strong>Basement Standing:</strong> <strong>${u.key}</strong> pays you: <span class="gets-back">+$${carryoverByUnit[u.key].toFixed(2)}</span></p>`);
+                    .map(u => {
+                        const steps = calcStepsByUnit[u.key];
+                        const calcLine = steps.length > 1
+                            ? `<div style="font-size: 0.85rem; color: #475569; margin-top: 2px;"><strong>Calculation:</strong> ${steps.join(' + ')} = <strong>+$${carryoverByUnit[u.key].toFixed(2)}</strong></div>`
+                            : '';
+                        return `<p>🏠 <strong>Basement Standing:</strong> <strong>${u.key}</strong> pays you: <span class="gets-back">+$${carryoverByUnit[u.key].toFixed(2)}</span>${calcLine}</p>`;
+                    });
 
                 if (itemsHtml.length === 0) {
                     container.innerHTML = `<p>🏠 <strong>Basement Standing:</strong> <span class="gets-back">All rent & utility balances settled ✓</span></p>`;
@@ -1002,6 +1015,7 @@
             if (monthlyPayments.householdPaid) Object.keys(monthlyPayments.householdPaid).forEach(m => monthSet.add(m));
 
             let totalUnpaidLandlordDebt = 0;
+            const landlordCalcSteps = [];
             let cumulativeHouseholdNet = 0;
             const householdMonthsWithCarryover = [];
             const householdCalcSteps = [];
@@ -1012,6 +1026,8 @@
                 if (m >= currentActiveMonth) return;
 
                 const mExpenses = expenses.filter(e => e.date && e.date.startsWith(m));
+                const [yStr, mStr] = m.split('-');
+                const shortLabel = new Date(Number(yStr), Number(mStr) - 1, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
 
                 let shaw = 0, enmax = 0, atco = 0;
                 let householdTotal = 0;
@@ -1038,8 +1054,10 @@
                         ? totalDueJaimin
                         : (typeof recordVal === 'number' ? recordVal : 0);
 
-                    if (totalDueJaimin - paidAmount > 0.005) {
-                        totalUnpaidLandlordDebt += (totalDueJaimin - paidAmount);
+                    const unpaidLandlord = Math.max(0, totalDueJaimin - paidAmount);
+                    if (unpaidLandlord > 0.005) {
+                        totalUnpaidLandlordDebt += unpaidLandlord;
+                        landlordCalcSteps.push(`${shortLabel} (-$${unpaidLandlord.toFixed(2)})`);
                     }
                 }
 
@@ -1087,8 +1105,6 @@
 
                     if (Math.abs(monthUserDelta) > 0.005) {
                         cumulativeHouseholdNet += monthUserDelta;
-                        const [yStr, mStr] = m.split('-');
-                        const shortLabel = new Date(Number(yStr), Number(mStr) - 1, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
                         householdMonthsWithCarryover.push(shortLabel);
                         householdCalcSteps.push(`${shortLabel} (${monthUserDelta >= 0 ? `+$${monthUserDelta.toFixed(2)}` : `-$${Math.abs(monthUserDelta).toFixed(2)}`})`);
                     }
@@ -1105,7 +1121,7 @@
                 ? householdMonthsWithCarryover.join(', ')
                 : latestPriorLabel;
 
-            const calcLine = householdCalcSteps.length > 0
+            const householdCalcLine = householdCalcSteps.length > 0
                 ? `<p style="font-size: 0.85rem; color: #475569; margin-top: 2px;"><strong>Calculation:</strong> ${householdCalcSteps.join(' ')} = <strong>${cumulativeHouseholdNet < 0 ? `-$${Math.abs(cumulativeHouseholdNet).toFixed(2)}` : `+$${cumulativeHouseholdNet.toFixed(2)}`}</strong></p>`
                 : '';
 
@@ -1113,13 +1129,17 @@
             if (Math.abs(cumulativeHouseholdNet) <= 0.005) {
                 householdTransfersText = `<p>🛒 <strong>Household Standing (${latestPriorLabel}):</strong> <span class="gets-back">All settled up for prior months ✓</span></p>`;
             } else if (cumulativeHouseholdNet < 0) {
-                householdTransfersText = `<p>🛒 <strong>Household Standing (${periodLabel}):</strong> You owe for shared household: <span class="pay-amt">-$${Math.abs(cumulativeHouseholdNet).toFixed(2)}</span></p>${calcLine}`;
+                householdTransfersText = `<p>🛒 <strong>Household Standing (${periodLabel}):</strong> You owe for shared household: <span class="pay-amt">-$${Math.abs(cumulativeHouseholdNet).toFixed(2)}</span></p>${householdCalcLine}`;
             } else {
-                householdTransfersText = `<p>🛒 <strong>Household Standing (${periodLabel}):</strong> Others owe you for shared household: <span class="gets-back">+$${cumulativeHouseholdNet.toFixed(2)}</span></p>${calcLine}`;
+                householdTransfersText = `<p>🛒 <strong>Household Standing (${periodLabel}):</strong> Others owe you for shared household: <span class="gets-back">+$${cumulativeHouseholdNet.toFixed(2)}</span></p>${householdCalcLine}`;
             }
 
+            const landlordCalcLine = landlordCalcSteps.length > 1
+                ? `<p style="font-size: 0.85rem; color: #475569; margin-top: 2px;"><strong>Calculation:</strong> ${landlordCalcSteps.join(' ')} = <strong>-$${totalUnpaidLandlordDebt.toFixed(2)}</strong></p>`
+                : '';
+
             const landlordHtml = totalUnpaidLandlordDebt > 0.005
-                ? `<p>⚠️ <strong>Past Rent & Utilities Pay Required to Jaimin:</strong> <span class="pay-amt">-$${totalUnpaidLandlordDebt.toFixed(2)}</span></p>`
+                ? `<p>⚠️ <strong>Past Rent & Utilities Pay Required to Jaimin:</strong> <span class="pay-amt">-$${totalUnpaidLandlordDebt.toFixed(2)}</span></p>${landlordCalcLine}`
                 : `<p>✅ <strong>Rent & Utilities:</strong> <span class="gets-back">All past dues settled up ✓</span></p>`;
 
             container.innerHTML = landlordHtml + householdTransfersText;
