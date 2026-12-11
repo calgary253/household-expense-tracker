@@ -1015,12 +1015,11 @@
             const landlordMonths = [];
             const landlordCalcSteps = [];
 
-            // Net running balance for userUnitKey across all prior household months
-            // (positive = others owe userUnitKey; negative = userUnitKey owes others)
-            let cumulativeHouseholdNet = 0;
-            const householdMonthsWithCarryover = [];
-            const householdCalcSteps = [];
-            const counterpartySet = new Set();
+            // Per-counterparty net balance for userUnitKey across all prior household months
+            // (positive = counterparty owes userUnitKey; negative = userUnitKey owes counterparty)
+            const counterpartyNetMap = {};
+            const counterpartyMonthsMap = {};
+            const counterpartyCalcStepsMap = {};
 
             const unitShareCounts = { "Biren": 2, "Akshay & Kunjalbhabhi": 2, "Biju": 1 };
             const formatUnitName = (uk) => uk === "Biren"
@@ -1088,7 +1087,7 @@
                         else if (adjustedNet < -0.005) debtors.push({ person: uk, amount: Math.abs(adjustedNet) });
                     });
 
-                    let monthUserDelta = 0;
+                    const monthByCounterparty = {};
                     let tempDebtors = JSON.parse(JSON.stringify(debtors));
                     let tempCreditors = JSON.parse(JSON.stringify(creditors));
 
@@ -1098,11 +1097,11 @@
                         const transferAmount = Math.min(debtor.amount, creditor.amount);
 
                         if (debtor.person === userUnitKey) {
-                            monthUserDelta -= transferAmount;
-                            counterpartySet.add(formatUnitName(creditor.person));
+                            const cpName = formatUnitName(creditor.person);
+                            monthByCounterparty[cpName] = (monthByCounterparty[cpName] || 0) - transferAmount;
                         } else if (creditor.person === userUnitKey) {
-                            monthUserDelta += transferAmount;
-                            counterpartySet.add(formatUnitName(debtor.person));
+                            const cpName = formatUnitName(debtor.person);
+                            monthByCounterparty[cpName] = (monthByCounterparty[cpName] || 0) + transferAmount;
                         }
 
                         debtor.amount -= transferAmount;
@@ -1111,11 +1110,17 @@
                         if (creditor.amount < 0.01) tempCreditors.shift();
                     }
 
-                    if (Math.abs(monthUserDelta) > 0.005) {
-                        cumulativeHouseholdNet += monthUserDelta;
-                        householdMonthsWithCarryover.push(shortLabel);
-                        householdCalcSteps.push(`${shortLabel} (${monthUserDelta >= 0 ? `+$${monthUserDelta.toFixed(2)}` : `-$${Math.abs(monthUserDelta).toFixed(2)}`})`);
-                    }
+                    Object.entries(monthByCounterparty).forEach(([cpName, delta]) => {
+                        if (Math.abs(delta) > 0.005) {
+                            counterpartyNetMap[cpName] = (counterpartyNetMap[cpName] || 0) + delta;
+                            if (!counterpartyMonthsMap[cpName]) counterpartyMonthsMap[cpName] = [];
+                            counterpartyMonthsMap[cpName].push(shortLabel);
+                            if (!counterpartyCalcStepsMap[cpName]) counterpartyCalcStepsMap[cpName] = [];
+                            counterpartyCalcStepsMap[cpName].push(
+                                `${shortLabel} (${delta >= 0 ? `+$${delta.toFixed(2)}` : `-$${Math.abs(delta).toFixed(2)}`})`
+                            );
+                        }
+                    });
                 }
             });
 
@@ -1125,24 +1130,30 @@
                 : getPreviousMonthString(currentActiveMonth);
             const [pYr, pMo] = latestPriorMonth.split('-');
             const latestPriorLabel = new Date(Number(pYr), Number(pMo) - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-            const householdPeriodLabel = householdMonthsWithCarryover.length > 0
-                ? householdMonthsWithCarryover.join(', ')
-                : latestPriorLabel;
-            const counterpartyLabel = counterpartySet.size === 1
-                ? Array.from(counterpartySet)[0]
-                : "Shared Household";
 
-            const householdCalcLine = householdCalcSteps.length > 0
-                ? `<p style="font-size: 0.85rem; color: #475569; margin-top: 2px;"><strong>Calculation:</strong> ${householdCalcSteps.join(' ')} = <strong>${cumulativeHouseholdNet < 0 ? `-$${Math.abs(cumulativeHouseholdNet).toFixed(2)}` : `+$${cumulativeHouseholdNet.toFixed(2)}`}</strong></p>`
-                : '';
+            const activeCounterparties = Object.keys(counterpartyNetMap).filter(
+                cpName => Math.abs(counterpartyNetMap[cpName]) > 0.005
+            );
 
             let householdTransfersText = "";
-            if (Math.abs(cumulativeHouseholdNet) <= 0.005) {
+            if (activeCounterparties.length === 0) {
                 householdTransfersText = `<p>🛒 <strong>Household Standing (${latestPriorLabel}):</strong> <span class="gets-back">All settled up ✓</span></p>`;
-            } else if (cumulativeHouseholdNet < 0) {
-                householdTransfersText = `<p>🛒 <strong>Household Standing (${householdPeriodLabel}):</strong> You pay <strong>${counterpartyLabel}</strong>: <span class="pay-amt">-$${Math.abs(cumulativeHouseholdNet).toFixed(2)}</span></p>${householdCalcLine}`;
             } else {
-                householdTransfersText = `<p>🛒 <strong>Household Standing (${householdPeriodLabel}):</strong> <strong>${counterpartyLabel}</strong> pays you: <span class="gets-back">+$${cumulativeHouseholdNet.toFixed(2)}</span></p>${householdCalcLine}`;
+                householdTransfersText = activeCounterparties.map(cpName => {
+                    const netVal = counterpartyNetMap[cpName];
+                    const absVal = Math.abs(netVal);
+                    const cpPeriod = (counterpartyMonthsMap[cpName] || []).join(', ') || latestPriorLabel;
+                    const steps = counterpartyCalcStepsMap[cpName] || [];
+                    const calcLine = steps.length > 1
+                        ? `<p style="font-size: 0.85rem; color: #475569; margin-top: 2px;"><strong>Calculation:</strong> ${steps.join(' ')} = <strong>${netVal < 0 ? `-$${absVal.toFixed(2)}` : `+$${absVal.toFixed(2)}`}</strong></p>`
+                        : '';
+
+                    if (netVal < 0) {
+                        return `<p>🛒 <strong>Household Standing (${cpPeriod}):</strong> You pay <strong>${cpName}</strong>: <span class="pay-amt">-$${absVal.toFixed(2)}</span></p>${calcLine}`;
+                    } else {
+                        return `<p>🛒 <strong>Household Standing (${cpPeriod}):</strong> <strong>${cpName}</strong> pays you: <span class="gets-back">+$${absVal.toFixed(2)}</span></p>${calcLine}`;
+                    }
+                }).join('');
             }
 
             const landlordPeriodLabel = landlordMonths.length > 0
