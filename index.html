@@ -1069,12 +1069,16 @@
                 if (householdTotal > 0) {
                     const divisor = (m >= "2026-10") ? 5 : 4;
                     const sharePerShare = householdTotal / divisor;
+                    // Until September 2026, Manali's share count was not yet added (Biren = 1 share in 2026-09)
+                    const activeShareCounts = (m === "2026-09")
+                        ? { "Biren": 1, "Akshay & Kunjalbhabhi": 2, "Biju": 1 }
+                        : unitShareCounts;
 
                     let debtors = [], creditors = [];
 
                     ["Biren", "Akshay & Kunjalbhabhi", "Biju"].forEach(uk => {
                         const paid = unitHouseholdSpent[uk] || 0;
-                        const targetShare = sharePerShare * unitShareCounts[uk];
+                        const targetShare = sharePerShare * activeShareCounts[uk];
                         const net = paid - targetShare;
                         const recordVal = monthlyPayments.householdPaid?.[m]?.[uk];
                         const paidAmount = (recordVal === true) ? Math.abs(net) : (typeof recordVal === 'number' ? recordVal : 0);
@@ -1418,7 +1422,9 @@
                 });
 
                 const prevSharePerShare = prevTotal / prevDivisor;
-                const prevUnitTargetShares = { "Biren": prevSharePerShare * 2, "Akshay & Kunjalbhabhi": prevSharePerShare * 2, "Biju": prevSharePerShare };
+                // Until September 2026, Manali's share count was not yet added (Biren = 1 share in 2026-09)
+                const prevBirenShares = (prevMonth === "2026-09") ? 1 : 2;
+                const prevUnitTargetShares = { "Biren": prevSharePerShare * prevBirenShares, "Akshay & Kunjalbhabhi": prevSharePerShare * 2, "Biju": prevSharePerShare };
 
                 householdUnits.forEach(unitKey => {
                     const paid = prevSpent[unitKey] || 0;
@@ -1511,7 +1517,10 @@
             });
 
             let debtors = [], creditors = [];
-            const unitShareCounts = { "Biren": 2, "Akshay & Kunjalbhabhi": 2, "Biju": 1 };
+            // Until September 2026, Manali's share count was not yet added (Biren = 1 share in 2026-09)
+            const unitShareCounts = (selectedMonth === "2026-09")
+                ? { "Biren": 1, "Akshay & Kunjalbhabhi": 2, "Biju": 1 }
+                : { "Biren": 2, "Akshay & Kunjalbhabhi": 2, "Biju": 1 };
             const settlementBody = document.getElementById('bsmt-settlement-list');
             settlementBody.innerHTML = '';
 
