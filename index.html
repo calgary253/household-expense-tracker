@@ -1096,13 +1096,25 @@
                         const creditor = tempCreditors[0];
                         const transferAmount = Math.min(debtor.amount, creditor.amount);
 
-                        // In August 2026, Biju settles with Akshay & Kunjal rather than paying Biren
-                        const involvesExcludedBijuAugust =
-                            userUnitKey === "Biren" &&
-                            m === "2026-08" &&
-                            debtor.person === "Biju";
+                        // In Aug 2026, Biju settles with Akshay & Kunjal rather than Biren
+                        if (m === "2026-08" && (debtor.person === "Biju" || creditor.person === "Biju")) {
+                            const akshayKey = "Akshay & Kunjalbhabhi";
+                            const akshayDisplay = formatUnitName(akshayKey);
 
-                        if (!involvesExcludedBijuAugust) {
+                            if (userUnitKey === "Biju") {
+                                if (creditor.person === "Biju") {
+                                    monthByCounterparty[akshayDisplay] = (monthByCounterparty[akshayDisplay] || 0) + transferAmount;
+                                } else if (debtor.person === "Biju") {
+                                    monthByCounterparty[akshayDisplay] = (monthByCounterparty[akshayDisplay] || 0) - transferAmount;
+                                }
+                            } else if (userUnitKey === akshayKey) {
+                                if (creditor.person === "Biju") {
+                                    monthByCounterparty["Biju"] = (monthByCounterparty["Biju"] || 0) - transferAmount;
+                                } else if (debtor.person === "Biju") {
+                                    monthByCounterparty["Biju"] = (monthByCounterparty["Biju"] || 0) + transferAmount;
+                                }
+                            }
+                        } else {
                             if (debtor.person === userUnitKey) {
                                 const cpName = formatUnitName(creditor.person);
                                 monthByCounterparty[cpName] = (monthByCounterparty[cpName] || 0) - transferAmount;
