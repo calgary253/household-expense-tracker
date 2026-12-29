@@ -300,8 +300,8 @@
                 <p>⚡ <strong>Enmax Electricity Total:</strong> $<span id="bsmt-enmax-total">0.00</span> <em>($<span id="bsmt-enmax-share">0.00</span> / person share)</em></p>
                 <p>🔥 <strong>Atco Gas Total:</strong> $<span id="bsmt-atco-total">0.00</span> <em>($<span id="bsmt-atco-share">0.00</span> / person share)</em></p>
                 <hr style="border:0; border-top: 1px dashed #cbd5e1; margin: 12px 0;">
-                <p><strong>Combined Utility Total (8-Way):</strong> $<span id="bsmt-utility-total">0.00</span></p>
-                <p><strong>Basement Family Contribution (5/8th Utility Total):</strong> $<span id="bsmt-basement-total">0.00</span></p>
+                <p><strong>Combined Utility Total (<span id="bsmt-util-way-label">8</span>-Way):</strong> $<span id="bsmt-utility-total">0.00</span></p>
+                <p><strong>Basement Family Contribution (<span id="bsmt-util-ratio-label">5/8th</span> Utility Total):</strong> $<span id="bsmt-basement-total">0.00</span></p>
             </div>
 
             <h3>1. Rent & Utility Breakdown (Payable to Jaimin)</h3>
@@ -371,7 +371,7 @@
                 <p>⚡ <strong>Enmax Electricity Total (Full Bill):</strong> $<span id="mf-enmax-total">0.00</span> <em>($<span id="mf-enmax-share">0.00</span> / resident)</em></p>
                 <p>🔥 <strong>Atco Gas Total (Full Bill):</strong> $<span id="mf-atco-total">0.00</span> <em>($<span id="mf-atco-share">0.00</span> / resident)</em></p>
                 <hr style="border:0; border-top: 1px dashed #cbd5e1; margin: 12px 0;">
-                <p><strong>Main Floor Utility Share (3/8th Total):</strong> $<span id="mf-utility-total">0.00</span></p>
+                <p><strong>Main Floor Utility Share (<span id="mf-util-ratio-label">3/8th</span> Total):</strong> $<span id="mf-utility-total">0.00</span></p>
             </div>
 
             <h3>1. Spending Breakdown by Person</h3>
@@ -491,9 +491,46 @@
         };
         let generatedReports = { basement: {}, mainfloor: {} };
 
-        // Unit-Specific Constants
-        const TOTAL_UTILITY_RESIDENTS = 8;
-        const rentDistribution = { "Biren & Manali": 650, "Akshay & Kunjal": 650, "Biju": 0 };
+        // Month-Aware Basement Configuration (Handles Biju leaving Jan 2027 & Akshay/Kunjal vacation Jan-Feb 2027)
+        function getBasementConfigForMonth(monthYM) {
+            const isBijuActive = (monthYM < "2027-01");
+            const isAkshayOnVacation = (monthYM >= "2027-01" && monthYM <= "2027-02");
+
+            const birenShares = (monthYM === "2026-09") ? 1 : 2;
+            const akshayShares = isAkshayOnVacation ? 0 : 2;
+            const bijuShares = isBijuActive ? 1 : 0;
+
+            const birenUtilMult = 2;
+            const akshayUtilMult = isAkshayOnVacation ? 0 : 2;
+            const bijuUtilMult = isBijuActive ? 1 : 0;
+
+            const basementUtilResidents = birenUtilMult + akshayUtilMult + bijuUtilMult;
+            const totalUtilResidents = 3 + basementUtilResidents;
+            const householdDivisor = birenShares + akshayShares + bijuShares;
+
+            return {
+                isBijuActive,
+                isAkshayOnVacation,
+                householdDivisor,
+                basementUtilResidents,
+                totalUtilResidents,
+                unitShareCounts: {
+                    "Biren": birenShares,
+                    "Akshay & Kunjalbhabhi": akshayShares,
+                    "Biju": bijuShares
+                },
+                utilityMults: {
+                    "Biren & Manali": birenUtilMult,
+                    "Akshay & Kunjal": akshayUtilMult,
+                    "Biju": bijuUtilMult
+                },
+                rent: {
+                    "Biren & Manali": 650,
+                    "Akshay & Kunjal": isAkshayOnVacation ? 0 : 650,
+                    "Biju": 0
+                }
+            };
+        }
 
         const mfUserToShareMap = {
             "jigneshkumar": "Jigneshkumar",
@@ -565,15 +602,15 @@
                 if (adminFlag) {
                     categorySelect.innerHTML = `
                         <option value="household" selected>General Household (Split)</option>
-                        <option value="shaw">Shaw Internet (8-Way Split)</option>
-                        <option value="enmax">Enmax Electricity (8-Way Split)</option>
-                        <option value="atco">Atco Gas (8-Way Split)</option>
+                        <option value="shaw">Shaw Internet (Utility Split)</option>
+                        <option value="enmax">Enmax Electricity (Utility Split)</option>
+                        <option value="atco">Atco Gas (Utility Split)</option>
                     `;
                 } else if (isJaimin) {
                     categorySelect.innerHTML = `
-                        <option value="shaw" selected>Shaw Internet (8-Way Split)</option>
-                        <option value="enmax">Enmax Electricity (8-Way Split)</option>
-                        <option value="atco">Atco Gas (8-Way Split)</option>
+                        <option value="shaw" selected>Shaw Internet (Utility Split)</option>
+                        <option value="enmax">Enmax Electricity (Utility Split)</option>
+                        <option value="atco">Atco Gas (Utility Split)</option>
                     `;
                 } else {
                     categorySelect.innerHTML = `<option value="household" selected>General Household (Split)</option>`;
@@ -795,11 +832,12 @@
 
                 let categoryTag = '';
                 if (activeUnit === 'basement') {
-                    const divisorNum = (item.date && item.date >= "2026-10") ? 5 : 4;
-                    categoryTag = `<span style="color:#2980b9;">Household (${divisorNum}-Way)</span>`;
-                    if (item.category === 'shaw') categoryTag = '<span style="color:#d35400; font-weight:bold;">Shaw Internet (8-Way)</span>';
-                    if (item.category === 'enmax') categoryTag = '<span style="color:#f39c12; font-weight:bold;">Enmax Elec (8-Way)</span>';
-                    if (item.category === 'atco') categoryTag = '<span style="color:#e74c3c; font-weight:bold;">Atco Gas (8-Way)</span>';
+                    const itemMonth = item.date ? item.date.substring(0, 7) : getLocalMonthString();
+                    const cfg = getBasementConfigForMonth(itemMonth);
+                    categoryTag = `<span style="color:#2980b9;">Household (${cfg.householdDivisor}-Way)</span>`;
+                    if (item.category === 'shaw') categoryTag = `<span style="color:#d35400; font-weight:bold;">Shaw Internet (${cfg.totalUtilResidents}-Way)</span>`;
+                    if (item.category === 'enmax') categoryTag = `<span style="color:#f39c12; font-weight:bold;">Enmax Elec (${cfg.totalUtilResidents}-Way)</span>`;
+                    if (item.category === 'atco') categoryTag = `<span style="color:#e74c3c; font-weight:bold;">Atco Gas (${cfg.totalUtilResidents}-Way)</span>`;
                 } else {
                     categoryTag = '<span style="color:#2980b9;">Household Expense (3-way split)</span>';
                     if (item.category === 'shaw') categoryTag = '<span style="color:#d35400; font-weight:bold;">Shaw Internet</span>';
@@ -916,6 +954,12 @@
             const monthlyPayments = unitData.basement.monthlyPayments;
             const currentActiveMonth = getLocalMonthString();
 
+            if ((currentUser === 'Akshay' || currentUser === 'Kunjalbhabhi') &&
+                currentActiveMonth >= '2027-01' && currentActiveMonth <= '2027-02') {
+                container.innerHTML = `<p style="color:#b45309; background:#fef3c7; padding:10px 14px; border-radius:6px; font-weight:bold;">🌴 On Vacation (January &amp; February 2027) — No expenses are counted for you during this period. Counts will resume in March 2027.</p>`;
+                return;
+            }
+
             if (isJaimin) {
                 let monthSet = new Set();
                 expenses.forEach(e => { if (e.date) monthSet.add(e.date.substring(0, 7)); });
@@ -924,9 +968,9 @@
                 }
 
                 const bsmtUnits = [
-                    { key: "Biren & Manali", mult: 2, rent: rentDistribution["Biren & Manali"] || 0 },
-                    { key: "Akshay & Kunjal", mult: 2, rent: rentDistribution["Akshay & Kunjal"] || 0 },
-                    { key: "Biju", mult: 1, rent: rentDistribution["Biju"] || 0 }
+                    { key: "Biren & Manali" },
+                    { key: "Akshay & Kunjal" },
+                    { key: "Biju" }
                 ];
 
                 const carryoverByUnit = {
@@ -948,6 +992,7 @@
                 Array.from(monthSet).sort().forEach(m => {
                     if (m >= currentActiveMonth) return;
 
+                    const mCfg = getBasementConfigForMonth(m);
                     const mExpenses = expenses.filter(e => e.date && e.date.startsWith(m));
                     let shaw = 0, enmax = 0, atco = 0;
                     mExpenses.forEach(item => {
@@ -957,16 +1002,21 @@
                     });
 
                     const hasAnyBill = (shaw + enmax + atco) > 0;
-                    const uPerPerson = (shaw + enmax + atco) / TOTAL_UTILITY_RESIDENTS;
+                    const uPerPerson = (shaw + enmax + atco) / mCfg.totalUtilResidents;
                     const [yStr, mStr] = m.split('-');
                     const shortLabel = new Date(Number(yStr), Number(mStr) - 1, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
 
                     bsmtUnits.forEach(u => {
+                        if (u.key === "Biju" && !mCfg.isBijuActive) return;
+                        if (u.key === "Akshay & Kunjal" && mCfg.isAkshayOnVacation) return;
+
+                        const mult = mCfg.utilityMults[u.key] || 0;
+                        const rent = mCfg.rent[u.key] || 0;
                         const rec = monthlyPayments.landlordPayments?.[m]?.[u.key];
                         const hasExplicitRecord = (rec !== undefined && rec !== null && rec !== false);
-                        if (!hasAnyBill && u.rent === 0 && !hasExplicitRecord) return;
+                        if (!hasAnyBill && rent === 0 && !hasExplicitRecord) return;
 
-                        const due = (uPerPerson * u.mult) + u.rent;
+                        const due = (uPerPerson * mult) + rent;
                         const paid = (rec === true || (typeof rec === 'number' && rec >= due - 0.005))
                             ? due
                             : (typeof rec === 'number' && rec > 0 ? rec : 0);
@@ -1015,13 +1065,10 @@
             const landlordMonths = [];
             const landlordCalcSteps = [];
 
-            // Per-counterparty net balance for userUnitKey across all prior household months
-            // (positive = counterparty owes userUnitKey; negative = userUnitKey owes counterparty)
             const counterpartyNetMap = {};
             const counterpartyMonthsMap = {};
             const counterpartyCalcStepsMap = {};
 
-            const unitShareCounts = { "Biren": 2, "Akshay & Kunjalbhabhi": 2, "Biju": 1 };
             const formatUnitName = (uk) => uk === "Biren"
                 ? "Biren & Manali"
                 : (uk === "Akshay & Kunjalbhabhi" ? "Akshay & Kunjal" : uk);
@@ -1029,6 +1076,7 @@
             Array.from(monthSet).sort().forEach(m => {
                 if (m >= currentActiveMonth) return;
 
+                const mCfg = getBasementConfigForMonth(m);
                 const mExpenses = expenses.filter(e => e.date && e.date.startsWith(m));
                 const [yStr, mStr] = m.split('-');
                 const shortLabel = new Date(Number(yStr), Number(mStr) - 1, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
@@ -1050,9 +1098,13 @@
                 });
 
                 const hasLandlordRecord = Boolean(monthlyPayments.landlordPayments?.[m]?.[landlordKey]);
-                if (mExpenses.length > 0 || hasLandlordRecord) {
-                    const utilitySharePerPerson = (shaw + enmax + atco) / TOTAL_UTILITY_RESIDENTS;
-                    const totalDueJaimin = (utilitySharePerPerson * (landlordKey === 'Biju' ? 1 : 2)) + (rentDistribution[landlordKey] || 0);
+                if ((mExpenses.length > 0 || hasLandlordRecord) &&
+                    !(landlordKey === 'Biju' && !mCfg.isBijuActive) &&
+                    !(landlordKey === 'Akshay & Kunjal' && mCfg.isAkshayOnVacation)) {
+                    const utilitySharePerPerson = (shaw + enmax + atco) / mCfg.totalUtilResidents;
+                    const userMult = mCfg.utilityMults[landlordKey] || 0;
+                    const userRent = mCfg.rent[landlordKey] || 0;
+                    const totalDueJaimin = (utilitySharePerPerson * userMult) + userRent;
                     const recordVal = monthlyPayments.landlordPayments?.[m]?.[landlordKey];
                     const paidAmount = (recordVal === true || (typeof recordVal === 'number' && recordVal >= totalDueJaimin - 0.005))
                         ? totalDueJaimin
@@ -1066,19 +1118,16 @@
                     }
                 }
 
-                if (householdTotal > 0) {
-                    const divisor = (m >= "2026-10") ? 5 : 4;
-                    const sharePerShare = householdTotal / divisor;
-                    // Until September 2026, Manali's share count was not yet added (Biren = 1 share in 2026-09)
-                    const activeShareCounts = (m === "2026-09")
-                        ? { "Biren": 1, "Akshay & Kunjalbhabhi": 2, "Biju": 1 }
-                        : unitShareCounts;
-
+                if (householdTotal > 0 && mCfg.householdDivisor > 0) {
+                    const sharePerShare = householdTotal / mCfg.householdDivisor;
                     let debtors = [], creditors = [];
 
                     ["Biren", "Akshay & Kunjalbhabhi", "Biju"].forEach(uk => {
+                        if (uk === "Biju" && !mCfg.isBijuActive) return;
+                        if (uk === "Akshay & Kunjalbhabhi" && mCfg.isAkshayOnVacation) return;
+
                         const paid = unitHouseholdSpent[uk] || 0;
-                        const targetShare = sharePerShare * activeShareCounts[uk];
+                        const targetShare = sharePerShare * mCfg.unitShareCounts[uk];
                         const net = paid - targetShare;
                         const recordVal = monthlyPayments.householdPaid?.[m]?.[uk];
                         const paidAmount = (recordVal === true) ? Math.abs(net) : (typeof recordVal === 'number' ? recordVal : 0);
@@ -1100,7 +1149,6 @@
                         const creditor = tempCreditors[0];
                         const transferAmount = Math.min(debtor.amount, creditor.amount);
 
-                        // In Aug 2026, Biju settles with Akshay & Kunjal rather than Biren
                         if (m === "2026-08" && (debtor.person === "Biju" || creditor.person === "Biju")) {
                             const akshayKey = "Akshay & Kunjalbhabhi";
                             const akshayDisplay = formatUnitName(akshayKey);
@@ -1213,9 +1261,10 @@
                 else { householdTotal += item.amount; shareSpent[sUnit] += item.amount; }
             });
 
-            const utilityRatio = 3 / TOTAL_UTILITY_RESIDENTS;
+            const cfg = getBasementConfigForMonth(targetMonthYM);
+            const utilityRatio = 3 / cfg.totalUtilResidents;
             const householdCostPerShare = householdTotal / TOTAL_MF_HOUSEHOLD_SHARES;
-            const utilitySharePerResident = (shawTotal + enmaxTotal + atcoTotal) / TOTAL_UTILITY_RESIDENTS;
+            const utilitySharePerResident = (shawTotal + enmaxTotal + atcoTotal) / cfg.totalUtilResidents;
             const residentCountMap = { "Jigneshkumar": 1, "Jaimin & Ishani": 2 };
 
             const paid = (shareSpent[shareUnit] || 0) + ((shareUtilitySpent[shareUnit] || 0) * utilityRatio);
@@ -1238,8 +1287,6 @@
                 return;
             }
 
-            // Net running balance for Jigneshkumar across all prior months
-            // (positive = Jaimin & Ishani owe Jigneshkumar; negative = Jigneshkumar owes Jaimin & Ishani)
             let cumulativeJigneshNet = 0;
             const monthsWithCarryover = [];
             const calcSteps = [];
@@ -1398,16 +1445,18 @@
             const expenses = unitData.basement.expenses;
             const monthlyPayments = unitData.basement.monthlyPayments;
             const prevMonth = getPreviousMonthString(selectedMonth);
+            const cfg = getBasementConfigForMonth(selectedMonth);
+            const prevCfg = getBasementConfigForMonth(prevMonth);
+
             let prevMonthUnpaidDebts = {};
             let prevMonthOriginalDebts = {};
             const householdUnits = ["Biren", "Akshay & Kunjalbhabhi", "Biju"];
             const landlordRows = [
-                { key: "Biren & Manali", name: "Biren & Manali", utilityMultiplier: 2, rent: rentDistribution["Biren & Manali"] },
-                { key: "Akshay & Kunjal", name: "Akshay & Kunjal", utilityMultiplier: 2, rent: rentDistribution["Akshay & Kunjal"] },
-                { key: "Biju", name: "Biju", utilityMultiplier: 1, rent: rentDistribution["Biju"] }
+                { key: "Biren & Manali", name: "Biren & Manali" },
+                { key: "Akshay & Kunjal", name: "Akshay & Kunjal" },
+                { key: "Biju", name: "Biju" }
             ];
 
-            const prevDivisor = (prevMonth >= "2026-10") ? 5 : 4;
             const prevExpenses = expenses.filter(e => e.date && e.date.startsWith(prevMonth));
             if (prevExpenses.length > 0) {
                 let prevSpent = { "Biren": 0, "Akshay & Kunjalbhabhi": 0, "Biju": 0 };
@@ -1421,14 +1470,18 @@
                     }
                 });
 
-                const prevSharePerShare = prevTotal / prevDivisor;
-                // Until September 2026, Manali's share count was not yet added (Biren = 1 share in 2026-09)
-                const prevBirenShares = (prevMonth === "2026-09") ? 1 : 2;
-                const prevUnitTargetShares = { "Biren": prevSharePerShare * prevBirenShares, "Akshay & Kunjalbhabhi": prevSharePerShare * 2, "Biju": prevSharePerShare };
+                const prevSharePerShare = prevCfg.householdDivisor > 0 ? (prevTotal / prevCfg.householdDivisor) : 0;
 
                 householdUnits.forEach(unitKey => {
+                    if ((unitKey === "Biju" && !prevCfg.isBijuActive) ||
+                        (unitKey === "Akshay & Kunjalbhabhi" && prevCfg.isAkshayOnVacation)) {
+                        prevMonthOriginalDebts[unitKey] = 0;
+                        prevMonthUnpaidDebts[unitKey] = 0;
+                        return;
+                    }
                     const paid = prevSpent[unitKey] || 0;
-                    const netBeforePayment = paid - prevUnitTargetShares[unitKey];
+                    const target = prevSharePerShare * prevCfg.unitShareCounts[unitKey];
+                    const netBeforePayment = paid - target;
                     if (netBeforePayment < -0.005) {
                         const totalPayRequired = Math.abs(netBeforePayment);
                         prevMonthOriginalDebts[unitKey] = totalPayRequired;
@@ -1468,20 +1521,21 @@
                 }
             });
 
-            const currentDivisor = (selectedMonth >= "2026-10") ? 5 : 4;
-            const householdSharePerShare = householdTotal / currentDivisor;
-            const utilitySharePerPerson = (shawTotal + enmaxTotal + atcoTotal) / TOTAL_UTILITY_RESIDENTS;
-            const basementTotalContribution = utilitySharePerPerson * 5;
+            const householdSharePerShare = cfg.householdDivisor > 0 ? (householdTotal / cfg.householdDivisor) : 0;
+            const utilitySharePerPerson = (shawTotal + enmaxTotal + atcoTotal) / cfg.totalUtilResidents;
+            const basementTotalContribution = utilitySharePerPerson * cfg.basementUtilResidents;
 
-            document.getElementById('bsmt-household-split-label').innerText = currentDivisor;
+            document.getElementById('bsmt-household-split-label').innerText = cfg.householdDivisor;
+            document.getElementById('bsmt-util-way-label').innerText = cfg.totalUtilResidents;
+            document.getElementById('bsmt-util-ratio-label').innerText = `${cfg.basementUtilResidents}/${cfg.totalUtilResidents}th`;
             document.getElementById('bsmt-household-total').innerText = householdTotal.toFixed(2);
             document.getElementById('bsmt-household-share').innerText = householdSharePerShare.toFixed(2);
             document.getElementById('bsmt-shaw-total').innerText = shawTotal.toFixed(2);
-            document.getElementById('bsmt-shaw-share').innerText = (shawTotal / TOTAL_UTILITY_RESIDENTS).toFixed(2);
+            document.getElementById('bsmt-shaw-share').innerText = (shawTotal / cfg.totalUtilResidents).toFixed(2);
             document.getElementById('bsmt-enmax-total').innerText = enmaxTotal.toFixed(2);
-            document.getElementById('bsmt-enmax-share').innerText = (enmaxTotal / TOTAL_UTILITY_RESIDENTS).toFixed(2);
+            document.getElementById('bsmt-enmax-share').innerText = (enmaxTotal / cfg.totalUtilResidents).toFixed(2);
             document.getElementById('bsmt-atco-total').innerText = atcoTotal.toFixed(2);
-            document.getElementById('bsmt-atco-share').innerText = (atcoTotal / TOTAL_UTILITY_RESIDENTS).toFixed(2);
+            document.getElementById('bsmt-atco-share').innerText = (atcoTotal / cfg.totalUtilResidents).toFixed(2);
             document.getElementById('bsmt-utility-total').innerText = (shawTotal + enmaxTotal + atcoTotal).toFixed(2);
             document.getElementById('bsmt-basement-total').innerText = basementTotalContribution.toFixed(2);
 
@@ -1490,8 +1544,25 @@
             spendingBody.innerHTML = '';
 
             landlordRows.forEach(rowInfo => {
-                const personUtilityTotal = utilitySharePerPerson * rowInfo.utilityMultiplier;
-                const totalDueJaimin = personUtilityTotal + rowInfo.rent;
+                if (rowInfo.key === "Biju" && !cfg.isBijuActive) return;
+
+                if (rowInfo.key === "Akshay & Kunjal" && cfg.isAkshayOnVacation) {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td><strong>${rowInfo.name}</strong></td>
+                        <td colspan="3" style="text-align:center; color:#b45309; background:#fef3c7; font-weight:bold;">
+                            🌴 On Vacation (Jan–Feb 2027) — Not Counted
+                        </td>
+                        <td><span style="color:#b45309; font-weight:bold;">Exempt</span></td>
+                    `;
+                    spendingBody.appendChild(row);
+                    return;
+                }
+
+                const mult = cfg.utilityMults[rowInfo.key];
+                const rentAmt = cfg.rent[rowInfo.key];
+                const personUtilityTotal = utilitySharePerPerson * mult;
+                const totalDueJaimin = personUtilityTotal + rentAmt;
                 const recordVal = monthlyPayments.landlordPayments?.[selectedMonth]?.[rowInfo.key];
                 const paidAmount = (recordVal === true || (typeof recordVal === 'number' && recordVal >= totalDueJaimin - 0.005)) ? totalDueJaimin : (typeof recordVal === 'number' ? recordVal : 0);
                 const remainingDue = totalDueJaimin - paidAmount;
@@ -1509,7 +1580,7 @@
                 row.innerHTML = `
                     <td><strong>${rowInfo.name}</strong></td>
                     <td class="val-utility-share">$${personUtilityTotal.toFixed(2)}</td>
-                    <td class="val-rent-share">$${rowInfo.rent.toFixed(2)}</td>
+                    <td class="val-rent-share">$${rentAmt.toFixed(2)}</td>
                     <td class="landlord-pay"><strong>$${totalDueJaimin.toFixed(2)}</strong></td>
                     ${actionCell}
                 `;
@@ -1517,16 +1588,27 @@
             });
 
             let debtors = [], creditors = [];
-            // Until September 2026, Manali's share count was not yet added (Biren = 1 share in 2026-09)
-            const unitShareCounts = (selectedMonth === "2026-09")
-                ? { "Biren": 1, "Akshay & Kunjalbhabhi": 2, "Biju": 1 }
-                : { "Biren": 2, "Akshay & Kunjalbhabhi": 2, "Biju": 1 };
             const settlementBody = document.getElementById('bsmt-settlement-list');
             settlementBody.innerHTML = '';
 
             householdUnits.forEach(unitKey => {
+                if (unitKey === "Biju" && !cfg.isBijuActive) return;
+
+                if (unitKey === "Akshay & Kunjalbhabhi" && cfg.isAkshayOnVacation) {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td><strong>Akshay &amp; Kunjal</strong></td>
+                        <td colspan="3" style="text-align:center; color:#b45309; background:#fef3c7; font-weight:bold;">
+                            🌴 On Vacation (Jan–Feb 2027) — $0.00
+                        </td>
+                        <td><span style="color:#b45309; font-weight:bold;">Exempt</span></td>
+                    `;
+                    settlementBody.appendChild(row);
+                    return;
+                }
+
                 const paid = unitHouseholdSpent[unitKey] || 0;
-                const targetShare = householdSharePerShare * unitShareCounts[unitKey];
+                const targetShare = householdSharePerShare * cfg.unitShareCounts[unitKey];
                 const net = paid - targetShare;
                 const recordVal = monthlyPayments.householdPaid?.[selectedMonth]?.[unitKey];
                 const paidAmount = (recordVal === true) ? Math.abs(net) : (typeof recordVal === 'number' ? recordVal : 0);
@@ -1586,9 +1668,22 @@
             const prevBalanceBody = document.getElementById('bsmt-prev-balance-list');
             prevBalanceBody.innerHTML = '';
             householdUnits.forEach(unitKey => {
+                if (unitKey === "Biju" && !prevCfg.isBijuActive) return;
+
+                const displayName = unitKey === "Biren" ? "Biren & Manali" : (unitKey === "Akshay & Kunjalbhabhi" ? "Akshay & Kunjal" : unitKey);
+                if (unitKey === "Akshay & Kunjalbhabhi" && prevCfg.isAkshayOnVacation) {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td><strong>${displayName}</strong></td>
+                        <td style="color:#b45309; background:#fef3c7; font-weight:bold;">🌴 On Vacation — $0.00</td>
+                        <td><span style="color:#b45309; font-weight:bold;">Exempt</span></td>
+                    `;
+                    prevBalanceBody.appendChild(row);
+                    return;
+                }
+
                 const originalDebt = prevMonthOriginalDebts[unitKey] || 0;
                 const prevBalance = prevMonthUnpaidDebts[unitKey] || 0;
-                const displayName = unitKey === "Biren" ? "Biren & Manali" : (unitKey === "Akshay & Kunjalbhabhi" ? "Akshay & Kunjal" : unitKey);
 
                 let paymentCell = `<td><span style="color:#27ae60; font-weight:bold;">No Past Due ✓</span></td>`;
                 if (originalDebt > 0) {
@@ -1698,9 +1793,10 @@
                         else { prevHouseholdTotal += item.amount; if (prevShareSpent[shareUnit] !== undefined) prevShareSpent[shareUnit] += item.amount; }
                     });
 
-                    const prevUtilityRatio = 3 / TOTAL_UTILITY_RESIDENTS;
+                    const prevCfg = getBasementConfigForMonth(prevMonth);
+                    const prevUtilityRatio = 3 / prevCfg.totalUtilResidents;
                     const prevHouseholdCostPerShare = prevHouseholdTotal / TOTAL_MF_HOUSEHOLD_SHARES;
-                    const prevUtilitySharePerResident = (prevShawTotal + prevEnmaxTotal + prevAtcoTotal) / TOTAL_UTILITY_RESIDENTS;
+                    const prevUtilitySharePerResident = (prevShawTotal + prevEnmaxTotal + prevAtcoTotal) / prevCfg.totalUtilResidents;
                     const prevResidentCountMap = { "Jigneshkumar": 1, "Jaimin & Ishani": 2 };
 
                     mfActiveShares.forEach(shareUnit => {
@@ -1734,15 +1830,17 @@
                 else { householdTotal += item.amount; shareHouseholdSpent[shareUnit] += item.amount; }
             });
 
-            const utilityRatio = 3 / TOTAL_UTILITY_RESIDENTS;
+            const cfg = getBasementConfigForMonth(selectedMonth);
+            const utilityRatio = 3 / cfg.totalUtilResidents;
             const householdCostPerShare = householdTotal / TOTAL_MF_HOUSEHOLD_SHARES;
-            const shawSharePerResident = shawTotal / TOTAL_UTILITY_RESIDENTS;
-            const enmaxSharePerResident = enmaxTotal / TOTAL_UTILITY_RESIDENTS;
-            const atcoSharePerResident = atcoTotal / TOTAL_UTILITY_RESIDENTS;
+            const shawSharePerResident = shawTotal / cfg.totalUtilResidents;
+            const enmaxSharePerResident = enmaxTotal / cfg.totalUtilResidents;
+            const atcoSharePerResident = atcoTotal / cfg.totalUtilResidents;
             const utilitySharePerResident = shawSharePerResident + enmaxSharePerResident + atcoSharePerResident;
             const residentCountMap = { "Jigneshkumar": 1, "Jaimin & Ishani": 2 };
             const mainFloorUtilityTotal = utilitySharePerResident * 3;
 
+            document.getElementById('mf-util-ratio-label').innerText = `3/${cfg.totalUtilResidents}th`;
             document.getElementById('mf-household-total').innerText = householdTotal.toFixed(2);
             document.getElementById('mf-household-share-unit').innerText = householdCostPerShare.toFixed(2);
             document.getElementById('mf-shaw-total').innerText = shawTotal.toFixed(2);
@@ -1930,6 +2028,7 @@
         async function exportBasementPDF(selectedMonth) {
             try {
                 calculateBasementSettlement(selectedMonth);
+                const cfg = getBasementConfigForMonth(selectedMonth);
                 const { jsPDF } = window.jspdf;
                 const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
 
@@ -1971,26 +2070,25 @@
                 doc.setTextColor(...primaryColor);
 
                 let lineY = currentY + 7;
-                const currentDivisor = (selectedMonth >= "2026-10") ? 5 : 4;
-                doc.text(`Total Gen. Household (${currentDivisor}-Way):`, 18, lineY);
+                doc.text(`Total Gen. Household (${cfg.householdDivisor}-Way):`, 18, lineY);
                 doc.text(`$${document.getElementById('bsmt-household-total').innerText} ($${document.getElementById('bsmt-household-share').innerText}/sh)`, 68, lineY);
                 doc.text(`Combined Utility Total:`, 115, lineY);
                 doc.text(`$${document.getElementById('bsmt-utility-total').innerText}`, 168, lineY);
 
                 lineY += 7;
-                doc.text(`Shaw Internet Total (8-Way):`, 18, lineY);
+                doc.text(`Shaw Internet Total (${cfg.totalUtilResidents}-Way):`, 18, lineY);
                 doc.text(`$${document.getElementById('bsmt-shaw-total').innerText} ($${document.getElementById('bsmt-shaw-share').innerText}/sh)`, 68, lineY);
-                doc.text(`Basement Contribution (5/8):`, 115, lineY);
+                doc.text(`Basement Contribution (${cfg.basementUtilResidents}/${cfg.totalUtilResidents}):`, 115, lineY);
                 doc.setTextColor(39, 174, 96);
                 doc.text(`$${document.getElementById('bsmt-basement-total').innerText}`, 168, lineY);
                 doc.setTextColor(...primaryColor);
 
                 lineY += 7;
-                doc.text(`Enmax Electricity Total (8-Way):`, 18, lineY);
+                doc.text(`Enmax Electricity Total (${cfg.totalUtilResidents}-Way):`, 18, lineY);
                 doc.text(`$${document.getElementById('bsmt-enmax-total').innerText} ($${document.getElementById('bsmt-enmax-share').innerText}/sh)`, 68, lineY);
 
                 lineY += 7;
-                doc.text(`Atco Gas Total (8-Way):`, 18, lineY);
+                doc.text(`Atco Gas Total (${cfg.totalUtilResidents}-Way):`, 18, lineY);
                 doc.text(`$${document.getElementById('bsmt-atco-total').innerText} ($${document.getElementById('bsmt-atco-share').innerText}/sh)`, 68, lineY);
 
                 currentY += 50;
@@ -2116,9 +2214,10 @@
                 else { householdTotal += item.amount; shareHouseholdSpent[shareUnit] += item.amount; }
             });
 
-            const utilityRatio = 3 / TOTAL_UTILITY_RESIDENTS;
+            const cfg = getBasementConfigForMonth(selectedMonth);
+            const utilityRatio = 3 / cfg.totalUtilResidents;
             const householdCostPerShare = householdTotal / TOTAL_MF_HOUSEHOLD_SHARES;
-            const utilitySharePerResident = (shawTotal + enmaxTotal + atcoTotal) / TOTAL_UTILITY_RESIDENTS;
+            const utilitySharePerResident = (shawTotal + enmaxTotal + atcoTotal) / cfg.totalUtilResidents;
             const mainFloorUtilityTotal = utilitySharePerResident * 3;
 
             let startY = 34;
@@ -2127,7 +2226,7 @@
             doc.setTextColor(50);
             doc.text(`Total Household Split: $${householdTotal.toFixed(2)} ($${householdCostPerShare.toFixed(2)} / person)`, 14, startY);
             doc.text(`Shaw Internet: $${shawTotal.toFixed(2)} | Enmax: $${enmaxTotal.toFixed(2)} | Atco: $${atcoTotal.toFixed(2)}`, 14, startY + 6);
-            doc.text(`Main Floor Utility Share (3/8th Total): $${mainFloorUtilityTotal.toFixed(2)}`, 14, startY + 12);
+            doc.text(`Main Floor Utility Share (3/${cfg.totalUtilResidents}th Total): $${mainFloorUtilityTotal.toFixed(2)}`, 14, startY + 12);
 
             startY += 20;
             doc.setFont("helvetica", "bold");
